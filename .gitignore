@@ -1,0 +1,30 @@
+# Generated repository files
+/build/
+/public/
+
+# Local credentials and key backups
+.env
+.env.*
+!.env.example
+.gnupg/
+*.asc
+*.rev
+/keys/*
+!/keys/akeeller-archive-keyring.gpg
+
+# macOS Finder and filesystem metadata
+.DS_Store
+.AppleDouble/
+.LSOverride
+._*
+.Spotlight-V100/
+.Trashes/
+.fseventsd/
+
+# Windows Explorer metadata and recycle bins
+Thumbs.db
+Thumbs.db:encryptable
+ehthumbs.db
+ehthumbs_vista.db
+[Dd]esktop.ini
+$RECYCLE.BIN/

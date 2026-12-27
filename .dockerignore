@@ -1,0 +1,4 @@
+# Only send build inputs to Docker. Add files here when the image needs them.
+**
+!Dockerfile
+!.dockerignore
