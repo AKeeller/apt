@@ -1,0 +1,7 @@
+Origin: AKeeller
+Label: AKeeller
+Codename: stable
+Suite: stable
+Architectures: amd64 arm64 armhf i386
+Components: main
+Description: Linux software distributed by Alberto Amoruso
