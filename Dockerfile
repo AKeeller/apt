@@ -6,6 +6,7 @@ RUN apt-get update \
         curl \
         dpkg \
         gnupg \
+        gpgv \
         jq \
         make \
         reprepro \

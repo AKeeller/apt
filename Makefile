@@ -7,7 +7,7 @@ RUN = docker run --rm --user "$$(id -u):$$(id -g)" \
     -v "$(CURDIR)/config:/workspace/config:ro" \
     -v "$(CURDIR)/packages:/workspace/packages:ro"
 
-.PHONY: help image shell download build sign verify test
+.PHONY: help image shell download build sign verify test test-signing
 
 help:
 	@printf '%s\n' \
@@ -18,6 +18,7 @@ help:
 	    'make shell     Open a disposable Bash shell in the image' \
 	    'make sign      Build, sign and verify the archive locally' \
 	    'make test      Test installation and removal in disposable containers' \
+	    'make test-signing  Test CI signing with an offline disposable key' \
 	    'make verify    Verify the existing signed archive'
 
 image:
@@ -58,3 +59,11 @@ test: verify image
 	        "$$image" bash /install.sh "$$version" || failed=1; \
 	done; \
 	exit $$failed
+
+# Exercise the CI signer on a copy of the current archive, without real secrets.
+test-signing: image
+	docker run --rm --network none \
+	    -v "$(CURDIR)/scripts:/source/scripts:ro" \
+	    -v "$(CURDIR)/tests:/source/tests:ro" \
+	    -v "$(CURDIR)/public:/source/public:ro" \
+	    "$(IMAGE)" bash /source/tests/sign-ci.sh
