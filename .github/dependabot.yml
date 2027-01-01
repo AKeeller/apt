@@ -1,0 +1,13 @@
+version: 2
+updates:
+  # Scan the action references in all workflows.
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: quarterly
+
+  # Track the multi-platform Debian base image used by the archive builder.
+  - package-ecosystem: docker
+    directory: "/"
+    schedule:
+      interval: quarterly

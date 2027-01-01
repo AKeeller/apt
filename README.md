@@ -62,6 +62,14 @@ choose **Run workflow** on `main` and open the run summary. Discovery is
 read-only. Follow the [update guide](CONTRIBUTING.md#update-a-package)
 to review and publish a new version.
 
+### Infrastructure updates
+
+[Dependabot](.github/dependabot.yml) checks GitHub Actions and the
+[builder image](Dockerfile) quarterly. Review action commit pins and the
+Debian image digest before merging. The distribution versions in the
+[installation matrix](Makefile) define compatibility targets and are
+maintained separately. Daily package discovery reads the APT manifests.
+
 ### Download packages
 
 With Docker running, run `make download` from the repository root.
