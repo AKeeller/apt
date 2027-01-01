@@ -1,8 +1,8 @@
 # AKeeller APT repository
 
 This project builds the website and Debian packages for `https://apt.amoruso.dev`, starting
-with [smarthealth](https://github.com/AKeeller/smarthealth). The archive is
-still in development. Until it goes live, use the
+with [smarthealth](https://github.com/AKeeller/smarthealth). Individual packages are also
+available from the
 [smarthealth releases](https://github.com/AKeeller/smarthealth/releases).
 
 ## Download packages
@@ -95,7 +95,7 @@ each test container on exit. No host disk devices are required.
 
 ## GitHub Actions
 
-[Build, sign and test APT archive](.github/workflows/archive.yml) runs on
+[Build, sign, test and deploy APT archive](.github/workflows/archive.yml) runs on
 pull requests, pushes to `main` and manual dispatch. The first job builds
 an unsigned archive and runs `make test-signing` on a copy in an offline
 container with a disposable key. To reproduce it locally, run `make build`
@@ -113,8 +113,19 @@ export of the single subkey in `config/signing-subkey`. The importer
 rejects usable primary private keys and unexpected subkeys. It stops
 the temporary GPG agent and removes the isolated keyring on exit.
 
-The final step runs `make test` against the signed files. No archive is
-uploaded or deployed by this workflow.
+**Approving `apt-signing` allows publication once the tests pass.** The
+signing job runs `make test` against the signed files, checks the website
+entry point and rejects symbolic links. It then uploads only `public/` as
+the `github-pages` artifact.
+
+A separate job deploys that artifact without rebuilding it. Only this job
+has Pages and OIDC write permissions. It uses the `github-pages` environment
+and has no access to the `apt-signing` environment secret.
+
+In Settings → Pages, select GitHub Actions as the source and set the custom
+domain to `apt.amoruso.dev`. The website is served at `/`, with the public
+keyring at `/akeeller-archive-keyring.gpg`, indexes under `/dists/` and
+packages under `/pool/`.
 
 ## Archive keys
 
