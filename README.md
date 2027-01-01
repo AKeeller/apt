@@ -21,16 +21,22 @@ a cached file. It discards invalid entries and downloads replacements.
 A failed verification stops the build. Investigate unexpected changes
 before updating a pinned digest.
 
-## How publishing will work
+## Build the local archive
 
-The build will use `reprepro` to generate the
-`stable` suite with one component, `main`. Only the configured version of
-each package will be published. Earlier releases will remain on GitHub.
+Run `make build` with Docker running. It runs `make download` first, then
+imports only the pinned packages into a fresh `reprepro` database in an
+offline container. Old versions in the download cache are ignored.
 
-- `build/` holds temporary downloads and the repository database.
-- `public/` holds the signed archive and website for GitHub Pages.
+The build checks the database, package pool and SHA-256 checksums before
+replacing the generated files in `public/`:
 
-Both directories are generated locally or in CI and excluded from Git.
+- `dists/stable/` contains the Release file and per-architecture indexes.
+- `pool/main/` contains the Debian packages. For example, `reprepro` places
+  smarthealth under `s/smarthealth/` based on its source package name.
+- `akeeller-archive-keyring.gpg` is a copy of the public keyring.
+
+Both `build/` and `public/` are excluded from Git. The archive is unsigned
+at this stage. Keep it local until signing and verification are in place.
 
 ## Archive keys
 

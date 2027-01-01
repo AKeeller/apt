@@ -1,10 +1,16 @@
 IMAGE ?= akeeller/apt-builder:trixie
 
-.PHONY: help image shell download
+RUN = docker run --rm --user "$$(id -u):$$(id -g)" \
+    -v "$(CURDIR)/scripts:/workspace/scripts:ro" \
+    -v "$(CURDIR)/config:/workspace/config:ro" \
+    -v "$(CURDIR)/packages:/workspace/packages:ro"
+
+.PHONY: help image shell download build
 
 help:
 	@printf '%s\n' \
 	    'make help      Show available commands' \
+	    'make build     Generate the unsigned local APT archive' \
 	    'make download  Fetch and verify the pinned Debian packages' \
 	    'make image     Build the Debian repository tools image' \
 	    'make shell     Open a disposable Bash shell in the image'
@@ -18,9 +24,14 @@ shell: image
 
 download: image
 	mkdir -p build/downloads
-	docker run --rm --user "$$(id -u):$$(id -g)" \
-	    -v "$(CURDIR)/scripts:/workspace/scripts:ro" \
-	    -v "$(CURDIR)/config:/workspace/config:ro" \
-	    -v "$(CURDIR)/packages:/workspace/packages:ro" \
+	$(RUN) \
 	    -v "$(CURDIR)/build/downloads:/workspace/build/downloads" \
 	    "$(IMAGE)" bash scripts/download.sh
+
+build: download
+	mkdir -p public
+	$(RUN) --network none \
+	    -v "$(CURDIR)/build/downloads:/workspace/build/downloads:ro" \
+	    -v "$(CURDIR)/keys/akeeller-archive-keyring.gpg:/workspace/keys/akeeller-archive-keyring.gpg:ro" \
+	    -v "$(CURDIR)/public:/workspace/public" \
+	    "$(IMAGE)" bash scripts/build.sh
