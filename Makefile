@@ -57,6 +57,8 @@ test: verify image
 # Exercise the CI signer on a copy of the current archive, without real secrets.
 test-signing: image
 	docker run --rm --network none \
+	    -v "$(CURDIR)/packages:/source/packages:ro" \
+	    -v "$(CURDIR)/config/featured-package:/source/config/featured-package:ro" \
 	    -v "$(CURDIR)/scripts:/source/scripts:ro" \
 	    -v "$(CURDIR)/tests:/source/tests:ro" \
 	    -v "$(CURDIR)/public:/source/public:ro" \

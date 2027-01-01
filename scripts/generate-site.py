@@ -53,7 +53,9 @@ def package_cards(plan):
             version=escape(version), description=escape(summary),
             architectures="".join(f"<span>{escape(a)}</span>" for a in arches),
             install=block(f"install {name}", f"sudo apt install {name}")))
-    featured = next((name for name, _, _ in packages if name == "smarthealth"), next(iter(packages))[0])
+    featured = Path("config/featured-package").read_text().strip()
+    if featured not in {name for name, _, _ in packages}:
+        raise ValueError(f"Unknown package in config/featured-package: {featured!r}")
     return featured, "\n".join(cards)
 
 

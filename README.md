@@ -81,15 +81,18 @@ commands target the production domain and require the live deployment.
 
 The builder renders the templates in `web/` with Python's standard library.
 It reads the validated package plan, Debian descriptions and public keyring.
-The quick install block combines the individual setup steps with the
-smarthealth install command. The displayed key digest detects download
+Set [config/featured-package](config/featured-package) to a package name
+from the manifests. The quick install block combines the setup steps with
+the install command for that package. An unknown name stops the build.
+The displayed key digest detects download
 corruption. Check the fingerprint against an independently trusted copy
 when establishing trust.
 
 The website and archive share the domain root. The build writes
 `index.html`, `style.css`, `script.js` and `favicon.svg` next to `dists/`
-and `pool/`. Run `make test-signing` to check the generated instructions
-and assets along with the disposable signing test.
+and `pool/`. Run `make test-signing` to check each package card against its
+manifest, verify the quick install instructions and assets and run the
+disposable signing test.
 
 ### Sign and verify locally
 
