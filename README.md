@@ -5,13 +5,25 @@ with [smarthealth](https://github.com/AKeeller/smarthealth). The archive is
 still in development. Until it goes live, use the
 [smarthealth releases](https://github.com/AKeeller/smarthealth/releases).
 
+## Download packages
+
+With Docker running, run `make download` from the repository root.
+It builds the Debian tools image and reads every `packages/<name>.json`
+manifest. See [smarthealth](packages/smarthealth.json) for an example.
+
+Each manifest pins a GitHub repository, a numeric `X.Y.Z` version and a
+SHA-256 digest per architecture. The downloader expects a public release
+tagged `vX.Y.Z` with assets named `<name>_<version>_<architecture>.deb`.
+
+Downloads go to `build/downloads/<name>/<version>/`. Each run checks the
+digest and the Debian package name, version and architecture before reusing
+a cached file. It discards invalid entries and downloads replacements.
+A failed verification stops the build. Investigate unexpected changes
+before updating a pinned digest.
+
 ## How publishing will work
 
-Each package will have a JSON manifest pinning its release version and the
-SHA-256 checksum of each architecture's package. Local builds and GitHub
-Actions will use the same Debian Docker image and Makefile.
-
-The build will verify the downloads and use `reprepro` to generate the
+The build will use `reprepro` to generate the
 `stable` suite with one component, `main`. Only the configured version of
 each package will be published. Earlier releases will remain on GitHub.
 
