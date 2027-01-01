@@ -1,4 +1,5 @@
 """Identify same-repository update PRs and remember unmerged closures by version."""
+
 HISTORY = """
 query UpdateHistory($branch: String!, $cursor: String) {
   repository(owner: "AKeeller", name: "apt") {
@@ -21,12 +22,12 @@ query UpdateHistory($branch: String!, $cursor: String) {
 
 def history(api, repo_id, branch, name, version):
     """Use the last proposed commit, even if the PR title was edited or the ref deleted."""
-    opened = rejected = None
+    opened = rejected = merged = None
     cursor = None
     while True:
         page = api(HISTORY, branch=branch, cursor=cursor)["repository"]["pullRequests"]
         for pull in page["nodes"]:
-            if (pull["headRepository"] or {}).get("id") != repo_id or pull["state"] == "MERGED":
+            if (pull["headRepository"] or {}).get("id") != repo_id:
                 continue
             author = pull["author"] or {}
             owned = (author.get("__typename") == "Bot"
@@ -36,6 +37,9 @@ def history(api, repo_id, branch, name, version):
                 if not owned or opened:
                     raise ValueError(f"Unexpected open pull request for {branch}")
                 opened = pull
+            elif pull["state"] == "MERGED":
+                if owned and merged is None:
+                    merged = pull
             elif owned and rejected is None:
                 commits = pull["commits"]["nodes"]
                 if commits:
@@ -45,7 +49,7 @@ def history(api, repo_id, branch, name, version):
                         rejected = pull
         info = page["pageInfo"]
         if not info["hasNextPage"]:
-            return opened, rejected
+            return opened, rejected, merged
         if not info["endCursor"] or info["endCursor"] == cursor:
             raise ValueError("Invalid pull request history cursor")
         cursor = info["endCursor"]

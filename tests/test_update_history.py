@@ -29,13 +29,13 @@ class HistoryTests(unittest.TestCase):
         closed = pull("CLOSED")
         closed["title"] = "Declined by maintainer"
         api = Mock(side_effect=[page(pull("CLOSED", "1.0.1"), cursor="next"), page(closed)])
-        self.assertEqual(self.lookup(api), (None, closed))
+        self.assertEqual(self.lookup(api), (None, closed, None))
         self.assertEqual(api.call_args.kwargs["cursor"], "next")
 
     def test_merged_other_versions_and_forks_do_not_block(self):
         fork = dict(pull(), headRepository={"id": "fork"})
         api = Mock(return_value=page(fork, pull("MERGED"), pull("CLOSED", "1.0.9")))
-        self.assertEqual(self.lookup(api), (None, None))
+        self.assertEqual(self.lookup(api), (None, None, pull("MERGED")))
 
     def test_protect_human_or_retargeted_pr(self):
         for other in (dict(pull(), author={"__typename": "User", "login": "github-actions"}),
