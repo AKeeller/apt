@@ -85,7 +85,7 @@ make check-updates
 ```
 
 The [discovery workflow](.github/workflows/check-updates.yml) performs the
-same check daily at 06:17 UTC. To check now, open **Actions → Check for APT
+same check daily at 00:00 UTC. To check now, open **Actions → Check for APT
 package updates → Run workflow**, select `main` and start the run. Open the
 summary and compare the pinned versions with the highest stable numeric
 release in each upstream repository.
