@@ -16,7 +16,7 @@ REPO = r"[A-Za-z0-9-]+/[A-Za-z0-9_][A-Za-z0-9_.-]*"
 
 
 def require(pattern, value, field):
-    if not re.fullmatch(pattern, value):
+    if not isinstance(value, str) or not re.fullmatch(pattern, value):
         raise ValueError(f"Missing or invalid {field}: {value!r}")
     return value
 
@@ -79,7 +79,7 @@ def select(assets, version, name):
     return name, choices[name]
 
 
-def verify(path, name, version, arch, checksums, github_digest):
+def verify(path, name, version, arch, checksums, github_digest, *, require_digest):
     with path.open("rb") as stream:
         digest = hashlib.file_digest(stream, "sha256").hexdigest()
     if github_digest and github_digest != "sha256:" + digest:
@@ -90,6 +90,8 @@ def verify(path, name, version, arch, checksums, github_digest):
         if len(entries) != 1 or entries[0].lower() != digest:
             raise ValueError(f"Missing, duplicate or incorrect checksum for {path.name}")
     elif not github_digest:
+        if require_digest:
+            raise ValueError(f"No upstream SHA-256 digest for {path.name}")
         print(f"Warning: no upstream digest for {path.name}. Verify {digest} independently.",
               file=sys.stderr)
     info = subprocess.check_output(["dpkg-deb", "--show",
@@ -101,7 +103,6 @@ def verify(path, name, version, arch, checksums, github_digest):
 
 def write_manifest(manifest, old):
     name = manifest["name"]
-    validate(manifest, name)
     path = PACKAGES / f"{name}.json"
     before = path.read_text() if old else ""
     after = json.dumps(manifest, indent=2) + "\n"
@@ -120,15 +121,35 @@ def write_manifest(manifest, old):
 
 
 def prepare(action, repo, name, version):
-    require(VERSION, version, "VERSION (X.Y.Z)")
     old = None
     if action == "update-package":
-        require(NAME, name, "PACKAGE")
-        old = read_manifest(name)
+        old = read_manifest(require(NAME, name, "PACKAGE"))
         repo = old["repository"]
-        if number(version) <= number(old["version"]):
-            raise ValueError(f"VERSION must be newer than {old['version']}")
-    elif name:
+    manifest, _ = build_manifest(repo, name, version, old, require_digest=False)
+    write_manifest(manifest, old)
+
+
+def verify_update(candidate):
+    """Check one discovery result without granting it control of the repository or paths."""
+    if not isinstance(candidate, dict) or set(candidate) != {"package", "current", "version"}:
+        raise ValueError("Expected one discovery result with package, current and version")
+    name = require(NAME, candidate["package"], "package")
+    current = require(VERSION, candidate["current"], "current")
+    version = require(VERSION, candidate["version"], "version")
+    old = read_manifest(name)
+    if old["version"] != current:
+        raise ValueError(f"Stale discovery result for {name}: expected pin {current}")
+    manifest, evidence = build_manifest(old["repository"], name, version, old, require_digest=True)
+    if read_manifest(name) != old:
+        raise ValueError(f"Manifest changed during verification for {name}")
+    return {"current": current, "manifest": manifest, "digest_sources": evidence}
+
+
+def build_manifest(repo, name, version, old, *, require_digest):
+    require(VERSION, version, "VERSION (X.Y.Z)")
+    if old and number(version) <= number(old["version"]):
+        raise ValueError(f"VERSION must be newer than {old['version']}")
+    if name:
         require(NAME, name, "PACKAGE")
     require(REPO, repo, "REPO (owner/repository)")
     tag = "v" + version
@@ -136,6 +157,8 @@ def prepare(action, repo, name, version):
     if not stable(release) or release["tag_name"] != tag:
         raise ValueError(f"Expected a stable release tagged {tag}")
     assets = {asset["name"]: asset for asset in release["assets"]}
+    if len(assets) != len(release["assets"]):
+        raise ValueError(f"Duplicate asset names for {tag}")
     name, files = select(assets, version, name)
     if not old and (PACKAGES / f"{name}.json").exists():
         raise ValueError(f"{name} already exists. Use make update-package.")
@@ -148,14 +171,25 @@ def prepare(action, repo, name, version):
     if "checksums.txt" in assets:
         checksums = fetch(base + "checksums.txt").decode().replace("\r\n", "\n")
     digests = {}
+    evidence = {}
     with tempfile.TemporaryDirectory() as work:
         for arch, filename in sorted(files.items()):
             path = Path(work) / filename
             fetch(base + filename, path)
-            digests[arch] = verify(path, name, version, arch, checksums,
-                                   assets[filename].get("digest"))
-            print(f"Verified {filename}")
-    write_manifest(dict(name=name, repository=repo, version=version, architectures=digests), old)
+            github_digest = assets[filename].get("digest")
+            digests[arch] = verify(path, name, version, arch, checksums, github_digest,
+                                   require_digest=require_digest)
+            sources = []
+            if github_digest:
+                sources.append("github")
+            if checksums is not None:
+                sources.append("checksums.txt")
+            evidence[arch] = sources
+            if not require_digest:
+                print(f"Verified {filename}")
+    manifest = dict(name=name, repository=repo, version=version, architectures=digests)
+    validate(manifest, name)
+    return manifest, evidence
 
 
 def latest_release(repo):
@@ -247,10 +281,13 @@ if __name__ == "__main__":
     try:
         if sys.argv[1:] == ["check-updates"]:
             check_updates(os.getenv("GITHUB_STEP_SUMMARY"), os.getenv("GITHUB_OUTPUT"))
+        elif sys.argv[1:] == ["verify-update"]:
+            # Standard output is reserved for the fully verified proposal.
+            print(json.dumps(verify_update(json.load(sys.stdin)), separators=(",", ":")))
         elif sys.argv[1:] in (["add-package"], ["update-package"]):
             prepare(sys.argv[1], os.getenv("REPO", ""), os.getenv("PACKAGE", ""),
                     os.getenv("VERSION", ""))
         else:
-            sys.exit("Expected add-package, update-package or check-updates")
+            sys.exit("Expected add-package, update-package, check-updates or verify-update")
     except (ValueError, KeyError, OSError, subprocess.CalledProcessError) as error:
         sys.exit(f"Package error: {error}")

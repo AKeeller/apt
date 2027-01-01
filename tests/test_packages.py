@@ -20,6 +20,7 @@ class PackageTests(unittest.TestCase):
         self.addCleanup(work.cleanup)
         self.root = Path(work.name)
         self.repo = "owner/project"
+        self.candidate = dict(package="example", current="1.2.2", version="1.2.3")
         self.path = self.root / "example.json"
         self.asset = "example_1.2.3_arm64.deb"
         self.release = dict(tag_name="v1.2.3", draft=False, prerelease=False,
@@ -75,6 +76,87 @@ Description: Temporary test package
         self.release["assets"] = [dict(name=self.asset, digest="sha256:" + self.digest)]
         self.update()
         self.assertEqual(packages.read_manifest("example")["version"], "1.2.3")
+
+    def test_verify_update_records_sources_without_writing(self):
+        original = self.pin()
+        self.build()
+        asset = dict(name=self.asset, digest="sha256:" + self.digest)
+        sums = dict(name="checksums.txt")
+        for assets, sources in (([asset], ["github"]),
+                                ([dict(name=self.asset), sums], ["checksums.txt"]),
+                                ([asset, sums], ["github", "checksums.txt"])):
+            with self.subTest(sources=sources):
+                self.release["assets"] = assets
+                result = packages.verify_update(self.candidate)
+                self.assertEqual(result["current"], "1.2.2")
+                self.assertEqual(result["manifest"], dict(name="example", repository=self.repo,
+                                 version="1.2.3", architectures={"arm64": self.digest}))
+                self.assertEqual(result["digest_sources"], {"arm64": sources})
+                self.assertEqual(self.path.read_bytes(), original)
+        packages.releases.assert_called_with(self.repo, "/tags/v1.2.3")
+
+    def test_automation_requires_digest_but_manual_update_warns(self):
+        original = self.pin()
+        self.build()
+        self.release["assets"] = [dict(name=self.asset, digest=None)]
+        with self.assertRaisesRegex(ValueError, "No upstream SHA-256"):
+            packages.verify_update(self.candidate)
+        self.assertEqual(self.path.read_bytes(), original)
+        with patch("sys.stderr", new_callable=io.StringIO) as warnings:
+            self.update()
+        self.assertIn("no upstream digest", warnings.getvalue())
+        self.assertEqual(packages.read_manifest("example")["version"], "1.2.3")
+
+    def test_new_architecture_also_requires_a_digest(self):
+        original = self.pin()
+        self.build()
+        other = "example_1.2.3_i386.deb"
+        self.release["assets"] = [dict(name=self.asset, digest="sha256:" + self.digest),
+                                  dict(name=other)]
+        packages.fetch.side_effect = lambda url, destination: destination.write_bytes(self.data)
+        with self.assertRaisesRegex(ValueError, "No upstream SHA-256 digest for " + other):
+            packages.verify_update(self.candidate)
+        self.assertEqual(self.path.read_bytes(), original)
+        self.assertEqual(sys.stdout.getvalue(), "")
+
+    def test_reject_stale_or_invalid_discovery_before_lookup(self):
+        self.pin()
+        for change in ({"current": "1.2.1"}, {"version": "1.2.2"}, {"package": "../example"},
+                       {"version": None}, {"repository": "other/repo"}):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                packages.verify_update({**self.candidate, **change})
+        packages.releases.assert_not_called()
+        packages.fetch.assert_not_called()
+
+    def test_reject_manifest_change_during_verification(self):
+        self.pin()
+        self.build()
+
+        def change_pin(url, destination=None):
+            self.pin(version="1.2.4")
+            return self.fetch(url, destination)
+
+        packages.fetch.side_effect = change_pin
+        with self.assertRaisesRegex(ValueError, "Manifest changed"):
+            packages.verify_update(self.candidate)
+        self.assertEqual(packages.read_manifest("example")["version"], "1.2.4")
+
+    def test_reject_conflicting_evidence_and_metadata(self):
+        original = self.pin()
+        self.build("amd64")
+        asset = self.release["assets"][0]
+        asset["digest"] = "sha256:" + "0" * 64
+        with self.assertRaisesRegex(ValueError, "GitHub digest mismatch"):
+            packages.verify_update(self.candidate)
+        asset["digest"] = "sha256:" + self.digest
+        with patch.object(self, "checksum", b""), self.assertRaisesRegex(ValueError, "checksum"):
+            packages.verify_update(self.candidate)
+        with self.assertRaisesRegex(ValueError, "metadata"):
+            packages.verify_update(self.candidate)
+        self.release["assets"].append(asset)
+        with self.assertRaisesRegex(ValueError, "Duplicate asset"):
+            packages.verify_update(self.candidate)
+        self.assertEqual(self.path.read_bytes(), original)
 
     def test_failed_checks_preserve_pin(self):
         original = self.pin()
