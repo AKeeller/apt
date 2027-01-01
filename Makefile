@@ -44,7 +44,7 @@ check-updates: image
 
 test-packages: image
 	$(BUILDER) --network none -v "$(CURDIR)/tests:/workspace/tests:ro" \
-	    "$(IMAGE)" python3 -B tests/test_packages.py
+	    "$(IMAGE)" python3 -B -m unittest discover -s tests -p 'test_*.py'
 
 download: image
 	mkdir -p build/downloads

@@ -51,9 +51,13 @@ def supported():
 
 
 def validate(manifest, name):
-    subprocess.run(["jq", "-es", "--arg", "filename", name, "--argjson", "supported",
-                    json.dumps(supported()), "-f", "scripts/manifest.jq"],
-                   input=json.dumps(manifest), text=True, stdout=subprocess.DEVNULL, check=True)
+    try:
+        subprocess.run(["jq", "-es", "--arg", "filename", name, "--argjson", "supported",
+                        json.dumps(supported()), "-f", "scripts/manifest.jq"],
+                       input=json.dumps(manifest), text=True, stdout=subprocess.DEVNULL,
+                       stderr=subprocess.PIPE, check=True)
+    except subprocess.CalledProcessError as error:
+        raise ValueError(f"Invalid manifest for {name}") from error
 
 
 def read_manifest(name):
