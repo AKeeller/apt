@@ -176,8 +176,9 @@ def latest_release(repo):
         page += 1
 
 
-def check_updates(summary=None):
+def check_updates(summary=None, output=None):
     cache = {}
+    updates = []
     rows = []
     errors = []
     paths = sorted(PACKAGES.glob("*.json"))
@@ -213,6 +214,8 @@ def check_updates(summary=None):
             print(f"{name} {current} -> {version}: incomplete release, missing {detail}")
             result = f"Incomplete release. Missing {detail}"
         else:
+            # Downstream jobs must re-read the manifest and verify the actual downloads.
+            updates.append({"package": name, "current": current, "version": version})
             command = f"make update-package PACKAGE={name} VERSION={version}"
             print(f"{name} {current} -> {version}: {command}")
             result = f"Update available · `{command}`"
@@ -233,11 +236,17 @@ def check_updates(summary=None):
     if errors:
         raise ValueError("\n".join(errors))
 
+    # Publish only a complete scan. Keep release text and download URLs out of job outputs.
+    if output:
+        with Path(output).open("a") as stream:
+            print("has_updates=" + ("true" if updates else "false"), file=stream)
+            print("updates=" + json.dumps(updates, separators=(",", ":")), file=stream)
+
 
 if __name__ == "__main__":
     try:
         if sys.argv[1:] == ["check-updates"]:
-            check_updates(os.getenv("GITHUB_STEP_SUMMARY"))
+            check_updates(os.getenv("GITHUB_STEP_SUMMARY"), os.getenv("GITHUB_OUTPUT"))
         elif sys.argv[1:] in (["add-package"], ["update-package"]):
             prepare(sys.argv[1], os.getenv("REPO", ""), os.getenv("PACKAGE", ""),
                     os.getenv("VERSION", ""))

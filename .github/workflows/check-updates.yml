@@ -12,10 +12,14 @@ jobs:
   discover:
     runs-on: ubuntu-slim
     timeout-minutes: 10
+    outputs:
+      has_updates: ${{ steps.scan.outputs.has_updates }}
+      updates: ${{ steps.scan.outputs.updates }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      # Run directly so the checker can append to the runner's step summary.
+      # Use the runner directly for its summary and output files.
       - name: Compare pinned packages with public GitHub releases
+        id: scan
         run: python3 scripts/packages.py check-updates

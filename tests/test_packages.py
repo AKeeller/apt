@@ -146,7 +146,13 @@ Description: Temporary test package
             (self.root / f"{name}.json").write_text(json.dumps(manifest))
         packages.releases.return_value = [self.release]
         report = self.root / "summary.md"
-        packages.check_updates(report)
+        output = self.root / "outputs"
+        packages.check_updates(report, output)
+        fields = dict(line.split("=", 1) for line in output.read_text().splitlines())
+        self.assertEqual(fields["has_updates"], "true")
+        self.assertEqual(json.loads(fields["updates"]), [
+            {"package": "example", "current": "1.2.2", "version": "1.2.3"}
+        ])
         text = report.read_text()
         self.assertIn("[v1.2.3](https://github.com/owner/project/releases/tag/v1.2.3)", text)
         self.assertIn("| Current |", text)
@@ -161,12 +167,33 @@ Description: Temporary test package
         (self.root / "other.json").write_text(json.dumps(other))
         packages.releases.side_effect = [OSError("lookup failed"), [self.release]]
         report = self.root / "summary.md"
+        output = self.root / "outputs"
         with self.assertRaisesRegex(ValueError, "example: lookup failed"):
-            packages.check_updates(report)
+            packages.check_updates(report, output)
+        self.assertFalse(output.exists())
         text = report.read_text()
         self.assertIn("Check failed", text)
         self.assertIn("other", text)
         self.assertNotIn("lookup failed", text)
+
+    def test_empty_update_list(self):
+        self.pin("1.2.3")
+        packages.releases.return_value = [self.release]
+        output = self.root / "outputs"
+        packages.check_updates(output=output)
+        self.assertEqual(output.read_text().splitlines(), ["has_updates=false", "updates=[]"])
+
+    def test_one_candidate_per_package_in_shared_release(self):
+        self.pin()
+        other = dict(packages.read_manifest("example"), name="other")
+        (self.root / "other.json").write_text(json.dumps(other))
+        self.release["assets"].append(dict(name="other_1.2.3_arm64.deb"))
+        packages.releases.return_value = [self.release]
+        output = self.root / "outputs"
+        packages.check_updates(output=output)
+        fields = dict(line.split("=", 1) for line in output.read_text().splitlines())
+        self.assertEqual([u["package"] for u in json.loads(fields["updates"])], ["example", "other"])
+        packages.releases.assert_called_once()
 
     def test_check_fails_without_stable_releases(self):
         self.pin()
