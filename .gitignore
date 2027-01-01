@@ -9,6 +9,15 @@
 .gnupg/
 *.asc
 *.rev
+*.pem
+*.key
+*.gpg
+*.p12
+*.pfx
+id_rsa
+id_ed25519
+
+# Keep only the public archive keyring under version control in keys/.
 /keys/*
 !/keys/akeeller-archive-keyring.gpg
 
