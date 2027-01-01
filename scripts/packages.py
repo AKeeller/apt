@@ -176,38 +176,68 @@ def latest_release(repo):
         page += 1
 
 
-def check_updates():
+def check_updates(summary=None):
     cache = {}
+    rows = []
+    errors = []
     paths = sorted(PACKAGES.glob("*.json"))
     if not paths:
-        raise ValueError("No package manifests found")
+        errors.append("No package manifests found")
     for path in paths:
         name = path.stem
-        package = read_manifest(name)
-        repo = package["repository"]
-        current = package["version"]
-        if repo not in cache:
-            cache[repo] = latest_release(repo)
-        latest = cache[repo]
-        if latest is None:
-            raise ValueError(f"No stable vX.Y.Z releases found for {repo}")
-        version = latest["tag_name"][1:]
-        if number(version) <= number(current):
-            print(f"{name} {current}: no newer stable release (latest: {version})")
+        try:
+            package = read_manifest(name)
+            repo = package["repository"]
+            current = package["version"]
+            if repo not in cache:
+                cache[repo] = latest_release(repo)
+            latest = cache[repo]
+            if latest is None:
+                raise ValueError(f"No stable vX.Y.Z releases found for {repo}")
+            version = latest["tag_name"][1:]
+            assets = {asset["name"] for asset in latest["assets"]}
+        except (ValueError, KeyError, TypeError, OSError, subprocess.CalledProcessError) as error:
+            errors.append(f"{name}: {error}")
+            # Never include arbitrary error text or unvalidated filenames in Markdown.
+            label = f"`{name}`" if re.fullmatch(NAME, name) else "Invalid manifest"
+            rows.append(f"| {label} | — | — | Check failed. See job log. |")
             continue
-        assets = {asset["name"] for asset in latest["assets"]}
+
         missing = [arch for arch in package["architectures"]
                    if f"{name}_{version}_{arch}.deb" not in assets]
-        if missing:
-            print(f"{name} {current} -> {version}: incomplete release, missing {', '.join(missing)}")
+        if number(version) <= number(current):
+            print(f"{name} {current}: no newer stable release (latest: {version})")
+            result = "Current" if version == current else "No newer release"
+        elif missing:
+            detail = ", ".join(missing)
+            print(f"{name} {current} -> {version}: incomplete release, missing {detail}")
+            result = f"Incomplete release. Missing {detail}"
         else:
-            print(f"{name} {current} -> {version}: make update-package PACKAGE={name} VERSION={version}")
+            command = f"make update-package PACKAGE={name} VERSION={version}"
+            print(f"{name} {current} -> {version}: {command}")
+            result = f"Update available · `{command}`"
+        link = f"https://github.com/{repo}/releases/tag/v{version}"
+        rows.append(f"| `{name}` | {current} | [v{version}]({link}) | {result} |")
+
+    if summary:
+        with Path(summary).open("a") as report:
+            print("## APT release discovery\n", file=report)
+            print("| Package | Pinned | Latest stable | Result |", file=report)
+            print("| --- | --- | --- | --- |", file=report)
+            print("\n".join(rows), file=report)
+            if errors:
+                print("\n**Discovery failed.** Check the job log before updating.", file=report)
+            print("\nOnly release metadata was checked. Follow the "
+                  "[update guide](https://github.com/AKeeller/apt/blob/main/CONTRIBUTING.md#update-a-package) "
+                  "to verify packages and review changes.", file=report)
+    if errors:
+        raise ValueError("\n".join(errors))
 
 
 if __name__ == "__main__":
     try:
         if sys.argv[1:] == ["check-updates"]:
-            check_updates()
+            check_updates(os.getenv("GITHUB_STEP_SUMMARY"))
         elif sys.argv[1:] in (["add-package"], ["update-package"]):
             prepare(sys.argv[1], os.getenv("REPO", ""), os.getenv("PACKAGE", ""),
                     os.getenv("VERSION", ""))

@@ -138,6 +138,36 @@ Description: Temporary test package
         self.assertIn("other 1.2.3: no newer", sys.stdout.getvalue())
         self.assertNotIn("make update-package", sys.stdout.getvalue())
 
+    def test_summary_lists_current_incomplete_and_available_releases(self):
+        self.pin()
+        for name, arch, version in (("current", "arm64", "1.2.3"), ("partial", "amd64", "1.2.2")):
+            manifest = dict(packages.read_manifest("example"), name=name, version=version,
+                            architectures={arch: "0" * 64})
+            (self.root / f"{name}.json").write_text(json.dumps(manifest))
+        packages.releases.return_value = [self.release]
+        report = self.root / "summary.md"
+        packages.check_updates(report)
+        text = report.read_text()
+        self.assertIn("[v1.2.3](https://github.com/owner/project/releases/tag/v1.2.3)", text)
+        self.assertIn("| Current |", text)
+        self.assertIn("Incomplete release. Missing amd64", text)
+        self.assertIn("make update-package PACKAGE=example VERSION=1.2.3", text)
+        self.assertEqual(text.count("make update-package"), 1)
+        packages.fetch.assert_not_called()
+
+    def test_failed_lookup_reports_other_results_and_fails_the_run(self):
+        self.pin()
+        other = dict(packages.read_manifest("example"), name="other", repository="owner/other")
+        (self.root / "other.json").write_text(json.dumps(other))
+        packages.releases.side_effect = [OSError("lookup failed"), [self.release]]
+        report = self.root / "summary.md"
+        with self.assertRaisesRegex(ValueError, "example: lookup failed"):
+            packages.check_updates(report)
+        text = report.read_text()
+        self.assertIn("Check failed", text)
+        self.assertIn("other", text)
+        self.assertNotIn("lookup failed", text)
+
     def test_check_fails_without_stable_releases(self):
         self.pin()
         packages.releases.return_value = []
