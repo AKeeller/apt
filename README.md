@@ -56,12 +56,18 @@ package writes a local manifest and prints a diff for review.
 ### Daily release checks
 
 [Check for APT package updates](.github/workflows/check-updates.yml) runs
-daily at 00:00 UTC. For an urgent check, open the
-[workflow in Actions](https://github.com/AKeeller/apt/actions/workflows/check-updates.yml),
-choose **Run workflow** on `main` and open the run summary. Each eligible
-update is verified separately before the workflow creates or refreshes a
-pull request. Review and merge it before approving archive publication.
-See the [update guide](CONTRIBUTING.md#update-a-package).
+daily at 00:00 UTC. For an urgent release, open the
+[workflow in Actions](https://github.com/AKeeller/apt/actions/workflows/check-updates.yml)
+and select **Run workflow** on `main`. Leave **reconsider** blank for a
+normal run. Use `package@version` only to [retry a rejected release](CONTRIBUTING.md#reject-or-reconsider-a-release).
+
+The workflow verifies each eligible package separately and creates or
+refreshes one PR per verified update.
+[Review the proposal](CONTRIBUTING.md#review-an-automated-pull-request),
+allow the PR checks to run and merge after they pass. Approve `apt-signing`
+separately to publish the tested archive. See the contributor guide for
+[workflow permissions](CONTRIBUTING.md#workflow-permissions) and
+[recovery steps](CONTRIBUTING.md#recover-a-stalled-update).
 
 ### Infrastructure updates
 
@@ -166,10 +172,10 @@ the executable, manual page, shell completions and file removal.
 ## Deployment with GitHub Actions
 
 [Build, sign, test and deploy APT archive](.github/workflows/archive.yml) runs on
-pull requests, pushes to `main` and manual dispatch. The first job builds
-an unsigned archive and runs `make test-signing` on a copy in an offline
-container with a disposable key. To reproduce it locally, run `make build`
-followed by `make test-signing`.
+pull requests, pushes to `main` and manual dispatch. The first job runs
+`make test-packages`, `make build` and `make test-signing` in order. The
+signing test uses a disposable key on a copy of the archive. Follow the
+[local test instructions](CONTRIBUTING.md#test-a-change) to reproduce it.
 
 Only pushes and manual runs on `main` proceed to the `apt-signing` environment.
 The environment restricts deployment to `main` and requires reviewer approval.

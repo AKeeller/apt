@@ -80,42 +80,112 @@ selection, put the exact package name on one line in
 
 ## Update a package
 
-```sh
-make check-updates
-```
-
-The [discovery workflow](.github/workflows/check-updates.yml) performs the
-same check daily at 00:00 UTC. To check now, open **Actions → Check for APT
-package updates → Run workflow**, select `main` and start the run. Open the
-summary and compare the pinned versions with the highest stable numeric
-release in each upstream repository.
-
-| Result | Next step |
+| Goal | Action |
 | --- | --- |
-| Current or no newer release | Keep the existing pin. |
-| Update available | Review the upstream release and the package PR, or prepare a manual update below. |
-| Incomplete release | Check the listed architectures and rerun discovery when the missing files appear. |
-| Check failed | Inspect the job log. A lookup or manifest error fails the run even if other packages succeeded. |
+| Check versions locally without changing anything | Run `make check-updates`. |
+| Propose all eligible updates now | Run [Check for APT package updates](https://github.com/AKeeller/apt/actions/workflows/check-updates.yml) on `main` with **reconsider** blank. |
+| Retry one rejected version | Set **reconsider** to an exact `package@version`, for example `mytool@1.2.4`. |
+| Prepare a change yourself | Follow [Manual updates](#manual-updates). |
+| Republish versions already on `main` | Follow [Review and publish](#review-and-publish). |
 
-Local discovery is read-only. On `main`, the Actions workflow also verifies
-eligible releases and proposes one pull request per package. Closing a PR
-without merging rejects that version. Leave **reconsider** blank for a normal
-run. To retry a rejected release, enter exactly `mytool@1.2.4` (substitute
-the package and version). The retry targets only that release and requires
-it to remain the latest eligible update.
+### Automated updates
 
-For a manual update, run the suggested command locally.
-For example, to upgrade mytool to 1.2.4, run the following.
+The [discovery workflow](.github/workflows/check-updates.yml) is scheduled
+daily at 00:00 UTC. For an urgent release, wait for the upstream assets to
+finish uploading, then select **Actions → Check for APT package updates →
+Run workflow**. Choose `main`, start the run and open its summary.
+
+1. **Discovery** compares each pin with the highest stable numeric
+   `vX.Y.Z` release in the upstream repository. Drafts and prereleases are
+   ignored. An incomplete release is listed with its missing architectures.
+   A lookup or manifest error stops the scan before any proposals are sent.
+2. **Verification** runs separately for each eligible package. The
+   [verifier](scripts/packages.py) checks the current pin, downloads the
+   Debian assets and validates their package name, version and architecture.
+   Every asset needs an upstream SHA-256 from GitHub or `checksums.txt`.
+   Both must match when present. A failure here blocks that package while
+   the others can continue.
+3. **Proposal** runs on a separate runner. The [PR writer](scripts/create_pr.py)
+   validates the proposed manifest against the discovery result and the
+   checkout. It writes only `packages/<name>.json` on
+   `automation/update-<name>` and checks GitHub's GPG signature on the
+   commit before opening a PR. Look in the package review summary for the
+   PR link or the reason a rejected release was skipped.
+
+### Review an automated pull request
+
+- Check the upstream release and comparison links. Confirm the repository,
+  version, architecture list and per-file hashes against the manifest diff.
+  A matching digest verifies the downloaded bytes. Review the upstream
+  changes separately.
+- Inspect the latest commit and its **Verified** status. If prompted, select
+  **Approve workflows to run** in the PR. This starts the build and disposable
+  signing checks for the bot's change. See
+  [GitHub's workflow trigger rules](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow).
+- After the checks pass, merge the reviewed revision. A newer release can
+  refresh the same PR, so check the version again before merging.
+- Follow the [publication checklist](#review-and-publish) from step 3.
+  The separate `apt-signing` approval on `main` authorizes publication.
+  The updater leaves merging and environment approval to maintainers.
+
+### Reject or reconsider a release
+
+Close the bot PR without merging to reject the version at its head.
+[PR history](scripts/update_history.py) preserves that decision even if the
+branch is deleted. A newer eligible version can still be proposed.
+
+A manual **reconsider** run targets only the specified package and version.
+Use the Debian package name and omit the tag's leading `v`. The selection
+must match the highest stable version, and all required assets must be
+available. A typo or ineligible selection fails the run without proposing
+other updates. The writer can reopen the matching closed PR if the verified head is intact,
+or create a new PR if the branch was deleted.
+
+### Recover a stalled update
+
+| Symptom | What to check |
+| --- | --- |
+| No PR after a successful scan | Check the package job summary. An unchanged proposal reuses the open PR. A closed, rejected version stays skipped. |
+| Missing asset or digest | Wait for upstream to publish the missing files, then start a fresh check. Investigate conflicting hashes before retrying. |
+| `main` advanced or a pin changed | Start a new run on the latest `main` so discovery and verification use the same revision. |
+| Interrupted branch, commit or PR update | Run discovery again. The writer can resume from a branch at the expected base, reuse a verified commit or repair an outdated PR report. |
+| Branch ownership or signature check failed | Inspect the branch history and diff against `main`. Preserve any human work. Unexpected commits, conflicting pins and histories exceeding 100 branch-only commits require manual review. |
+| GitHub refuses a write | Check the repository settings below and any branch rules affecting the automation branch. |
+
+### Workflow permissions
+
+In [Settings → Actions → General](https://github.com/AKeeller/apt/settings/actions),
+keep **Read repository contents and packages permissions** as the default.
+Enable **Allow GitHub Actions to create and approve pull requests** and save.
+GitHub groups those capabilities in [one repository setting](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-github-actions-settings-for-a-repository).
+The updater uses the built-in `GITHUB_TOKEN` and leaves approval to maintainers.
+
+The [per-package workflow](.github/workflows/propose-update.yml) runs on
+`ubuntu-slim`. Discovery and verification have read-only access. The caller
+allows the reusable workflow to request `contents: write` and
+`pull-requests: write` for its review job. No updater job uses the
+`apt-signing` environment. GitHub signs the Git commit. The archive signing
+subkey signs APT release metadata after approval.
+
+### Manual updates
+
+Run `make check-updates` and review the suggested command. For example,
+to upgrade mytool to 1.2.4, run the following.
 
 ```sh
 make update-package PACKAGE=mytool VERSION=1.2.4
 git diff -- packages/mytool.json
 ```
 
-The updater uses the existing repository, requires a newer version and
+The local updater uses the existing repository, requires a newer version and
 includes newly supported architectures. If an existing architecture is
 missing, wait for the missing asset or investigate the upstream support
 change. Review any architecture changes in the README too.
+
+If neither upstream digest source is available, the manual command prints
+a warning and records the calculated digest. Verify it independently before
+committing. Run the [local checks](#test-a-change) and follow the
+[publication checklist](#review-and-publish).
 
 Only the pinned version is published. Keep upstream assets available so
 a clean runner can rebuild the archive. For a broken release, prefer a
@@ -145,7 +215,8 @@ make build
 make test-signing
 ```
 
-- `make test-packages` exercises the package commands with offline fixtures.
+- `make test-packages` runs offline tests for package management, discovery,
+  verification and simulated GitHub PR operations.
 - `make build` downloads or verifies cached assets and replaces the local
   archive in `public/`. **It removes previous local archive signatures.**
 - `make test-signing` checks the package cards, links and quick install
