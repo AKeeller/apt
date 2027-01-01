@@ -1,0 +1,21 @@
+name: Check for APT package updates
+
+on:
+  schedule:
+    - cron: '17 6 * * *' # Daily at 06:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  discover:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      # Run directly so the checker can append to the runner's step summary.
+      - name: Compare pinned packages with public GitHub releases
+        run: python3 scripts/packages.py check-updates

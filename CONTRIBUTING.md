@@ -84,9 +84,23 @@ selection, put the exact package name on one line in
 make check-updates
 ```
 
-This read-only check finds the highest stable numeric release for each
-repository. It reports incomplete releases and suggests commands for complete
-ones. Check the release notes and run the suggested command. For example, to upgrade mytool to 1.2.4, run the following.
+The [discovery workflow](.github/workflows/check-updates.yml) performs the
+same check daily at 06:17 UTC. To check now, open **Actions → Check for APT
+package updates → Run workflow**, select `main` and start the run. Open the
+summary and compare the pinned versions with the highest stable numeric
+release in each upstream repository.
+
+| Result | Next step |
+| --- | --- |
+| Current or no newer release | Keep the existing pin. |
+| Update available | Follow the release link, review the notes and run the suggested command locally. |
+| Incomplete release | Check the listed architectures and rerun discovery when the missing files appear. |
+| Check failed | Inspect the job log. A lookup or manifest error fails the run even if other packages succeeded. |
+
+Discovery checks release metadata only. It leaves manifests unchanged and
+does not open pull requests, sign metadata or deploy the archive. The
+updater downloads and verifies the assets when you run the suggested
+command. For example, to upgrade mytool to 1.2.4, run the following.
 
 ```sh
 make update-package PACKAGE=mytool VERSION=1.2.4
