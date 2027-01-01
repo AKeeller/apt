@@ -24,13 +24,7 @@ stage=$(mktemp -d public/.stage.XXXXXXXX)
 trap 'rm -rf -- "$stage"' EXIT
 cp -R "$repo/dists" "$repo/pool" "$stage/"
 cp keys/akeeller-archive-keyring.gpg "$stage/"
-(
-  cd "$stage/dists/stable"
-  awk '/^SHA256:/ {sha=1; next} /^[^ ]/ {sha=0} sha {print $1 "  " $3}' Release |
-    sha256sum --check
-  awk '/^Filename: / {file=$2} /^SHA256: / {print $2 "  " file}' main/binary-*/Packages |
-    (cd ../.. && sha256sum --check)
-)
+bash scripts/check-archive.sh "$stage"
 for entry in dists pool akeeller-archive-keyring.gpg; do
   rm -rf -- "public/$entry"
   mv "$stage/$entry" public/
