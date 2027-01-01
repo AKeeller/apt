@@ -93,14 +93,19 @@ release in each upstream repository.
 | Result | Next step |
 | --- | --- |
 | Current or no newer release | Keep the existing pin. |
-| Update available | Follow the release link, review the notes and run the suggested command locally. |
+| Update available | Review the upstream release and the package PR, or prepare a manual update below. |
 | Incomplete release | Check the listed architectures and rerun discovery when the missing files appear. |
 | Check failed | Inspect the job log. A lookup or manifest error fails the run even if other packages succeeded. |
 
-Discovery checks release metadata only. It leaves manifests unchanged and
-does not open pull requests, sign metadata or deploy the archive. The
-updater downloads and verifies the assets when you run the suggested
-command. For example, to upgrade mytool to 1.2.4, run the following.
+Local discovery is read-only. On `main`, the Actions workflow also verifies
+eligible releases and proposes one pull request per package. Closing a PR
+without merging rejects that version. Leave **reconsider** blank for a normal
+run. To retry a rejected release, enter exactly `mytool@1.2.4` (substitute
+the package and version). The retry targets only that release and requires
+it to remain the latest eligible update.
+
+For a manual update, run the suggested command locally.
+For example, to upgrade mytool to 1.2.4, run the following.
 
 ```sh
 make update-package PACKAGE=mytool VERSION=1.2.4

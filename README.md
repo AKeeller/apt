@@ -58,9 +58,10 @@ package writes a local manifest and prints a diff for review.
 [Check for APT package updates](.github/workflows/check-updates.yml) runs
 daily at 00:00 UTC. For an urgent check, open the
 [workflow in Actions](https://github.com/AKeeller/apt/actions/workflows/check-updates.yml),
-choose **Run workflow** on `main` and open the run summary. Discovery is
-read-only. Follow the [update guide](CONTRIBUTING.md#update-a-package)
-to review and publish a new version.
+choose **Run workflow** on `main` and open the run summary. Each eligible
+update is verified separately before the workflow creates or refreshes a
+pull request. Review and merge it before approving archive publication.
+See the [update guide](CONTRIBUTING.md#update-a-package).
 
 ### Infrastructure updates
 

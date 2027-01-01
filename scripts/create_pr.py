@@ -236,6 +236,8 @@ def create_update(api, candidate, proposal, base, run_id, *, retry=False):
 def main():
     if os.environ.get("GITHUB_REPOSITORY") != REPOSITORY or os.getenv("GITHUB_REF") != "refs/heads/main":
         raise ValueError("Expected the AKeeller/apt main workflow")
+    if os.getenv("GITHUB_EVENT_NAME") not in ("schedule", "workflow_dispatch"):
+        raise ValueError("Expected scheduled or manual discovery")
     # Keep the job token out of the environment inherited by validation tools.
     token = os.environ.pop("GITHUB_TOKEN")
     if not token:

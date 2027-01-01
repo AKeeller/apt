@@ -4,6 +4,12 @@ on:
   schedule:
     - cron: '0 0 * * *' # Daily at 00:00 UTC
   workflow_dispatch:
+    inputs:
+      reconsider:
+        description: "Optional: reconsider only one rejected update (package@version, e.g. smarthealth@0.2.3)"
+        type: string
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -22,4 +28,30 @@ jobs:
       # Use the runner directly for its summary and output files.
       - name: Compare pinned packages with public GitHub releases
         id: scan
+        env:
+          RECONSIDER_UPDATE: ${{ inputs.reconsider || '' }}
         run: python3 scripts/packages.py check-updates
+
+  propose:
+    needs: discover
+    if: >-
+      github.repository == 'AKeeller/apt' &&
+      github.ref == 'refs/heads/main' &&
+      needs.discover.outputs.has_updates == 'true'
+    name: Update ${{ matrix.candidate.package }} to ${{ matrix.candidate.version }}
+    # Each call has its own output channel between verification and the writer.
+    strategy:
+      fail-fast: false
+      matrix:
+        candidate: ${{ fromJSON(needs.discover.outputs.updates) }}
+    concurrency:
+      group: apt-update-${{ matrix.candidate.package }}
+      cancel-in-progress: false
+    # The called workflow reduces this ceiling to read-only for verification.
+    permissions:
+      contents: write
+      pull-requests: write
+    uses: ./.github/workflows/propose-update.yml
+    with:
+      candidate: ${{ toJSON(matrix.candidate) }}
+      reconsider: ${{ inputs.reconsider || '' }}

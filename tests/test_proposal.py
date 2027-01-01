@@ -3,6 +3,7 @@ import base64
 import copy
 import io
 import json
+import os
 from pathlib import Path
 import sys
 import tempfile
@@ -278,6 +279,34 @@ class ProposalTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Manual review"):
             self.publish()
         self.assertEqual(self.mutations(), [])
+
+    def run_writer(self, **overrides):
+        env = dict(GITHUB_REPOSITORY="AKeeller/apt", GITHUB_REF="refs/heads/main",
+                   GITHUB_EVENT_NAME="schedule", GITHUB_TOKEN="dummy", GITHUB_SHA=self.base,
+                   GITHUB_RUN_ID="42", UPDATE_CANDIDATE=json.dumps(self.candidate))
+        with (patch.dict(os.environ, env | overrides, clear=True),
+              patch.object(writer, "github", return_value=self.api),
+              patch.object(sys, "stdin", io.StringIO(json.dumps(self.proposal))),
+              patch.object(sys, "stdout", io.StringIO()) as result):
+            writer.main()
+            self.assertNotIn("GITHUB_TOKEN", os.environ)
+            return result.getvalue().strip()
+
+    def test_workflow_writer_handles_scheduled_and_manual_inputs(self):
+        self.simulate()
+        self.assertEqual(self.run_writer(), self.pull["url"])
+        self.existing(state="CLOSED")
+        self.run_writer(GITHUB_EVENT_NAME="workflow_dispatch", RECONSIDER_UPDATE="example@1.1.0")
+        self.assertEqual(self.mutations(), [writer.REOPEN_PR])
+
+    def test_workflow_writer_rejects_unexpected_context_before_api_access(self):
+        for override in (dict(GITHUB_REPOSITORY="fork/apt"), dict(GITHUB_REF="refs/heads/feature"),
+                         dict(GITHUB_EVENT_NAME="pull_request"), dict(GITHUB_TOKEN=""),
+                         dict(RECONSIDER_UPDATE="example@1.1.0")):
+            self.simulate()
+            with self.subTest(override=override), self.assertRaises(ValueError):
+                self.run_writer(**override)
+            self.api.assert_not_called()
 
     def test_graphql_partial_error_is_not_success(self):
         response = dict(data={"repository": {}}, errors=[{"message": "refused"}])

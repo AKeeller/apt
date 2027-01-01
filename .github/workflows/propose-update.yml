@@ -1,0 +1,64 @@
+name: Verify and propose an APT package update
+
+on:
+  workflow_call:
+    inputs:
+      candidate:
+        required: true
+        type: string
+      reconsider:
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    if: >-
+      github.repository == 'AKeeller/apt' &&
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-slim
+    timeout-minutes: 14
+    permissions:
+      contents: read
+    outputs:
+      proposal: ${{ steps.verify.outputs.proposal }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Verify checksums and Debian package metadata
+        id: verify
+        shell: bash
+        env:
+          UPDATE_CANDIDATE: ${{ inputs.candidate }}
+        run: |
+          proposal=$(python3 scripts/packages.py verify-update <<< "$UPDATE_CANDIDATE")
+          # Only pass a compact JSON object to the separate writer runner.
+          jq -ces 'if length == 1 and (.[0] | type) == "object" then .[0] else error("Invalid proposal") end' \
+            <<< "$proposal" | sed 's/^/proposal=/' >> "$GITHUB_OUTPUT"
+
+  review:
+    needs: verify
+    runs-on: ubuntu-slim
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Create or refresh the signed update for review
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          UPDATE_CANDIDATE: ${{ inputs.candidate }}
+          RECONSIDER_UPDATE: ${{ inputs.reconsider }}
+          VERIFIED_PROPOSAL: ${{ needs.verify.outputs.proposal }}
+        run: |
+          result=$(python3 scripts/create_pr.py <<< "$VERIFIED_PROPOSAL")
+          printf '## Package review\n\n%s\n' "$result" | tee -a "$GITHUB_STEP_SUMMARY"
