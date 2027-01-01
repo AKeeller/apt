@@ -1,13 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-shopt -s nullglob
-manifests=(packages/*.json)
-if (( ${#manifests[@]} == 0 )); then
-  echo "No package manifests found in packages/" >&2
-  exit 1
-fi
-
 plan=$(mktemp)
 partial=
 cleanup() {
@@ -16,12 +9,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# Check every manifest before making network requests.
-supported=$(awk '/^Architectures:/ {for (i=2; i<=NF; i++) print $i}' config/distributions | jq -Rsc 'split("\n") - [""]')
-for manifest in "${manifests[@]}"; do
-  jq -ers --arg filename "$(basename "$manifest" .json)" --argjson supported "$supported" \
-    -f scripts/manifest.jq "$manifest" >> "$plan"
-done
+bash scripts/plan.sh > "$plan"
 
 verify() {
   local file=$1
