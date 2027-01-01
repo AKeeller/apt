@@ -1,0 +1,11 @@
+{
+  "name": "smarthealth",
+  "repository": "AKeeller/smarthealth",
+  "version": "0.2.1",
+  "architectures": {
+    "amd64": "7f8057ab7db704aadbb48182f6dc142b426d58589c7170a3fccafd8659abc000",
+    "arm64": "98f6af7ffe2c4d674387e7f8475264ba89f4b039738fa335219dbd13809c8c5b",
+    "armhf": "090678ef143a166a956763f219d696cbe2155d8ebe2cb012f7253104b39d9781",
+    "i386": "cf6996c409c42d476a4b2a1c3b0eeec6426d3520245280fc80da8d034d81098d"
+  }
+}
