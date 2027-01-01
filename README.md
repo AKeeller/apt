@@ -1,11 +1,45 @@
 # AKeeller APT repository
 
-This project builds the website and Debian packages for `https://apt.amoruso.dev`, starting
-with [smarthealth](https://github.com/AKeeller/smarthealth). Individual packages are also
-available from the
-[smarthealth releases](https://github.com/AKeeller/smarthealth/releases).
+[apt.amoruso.dev](https://apt.amoruso.dev/) distributes Linux software
+maintained by Alberto Amoruso (AKeeller). This project verifies Debian
+packages from upstream GitHub releases and publishes them in a signed APT
+archive alongside the installation website.
 
-## Download packages
+## Installation
+
+On Debian and Debian-based distributions, follow the
+[one-time setup instructions](https://apt.amoruso.dev/#setup) to install
+the public keyring and configure the `stable` source. The setup commands
+require curl, CA certificates and sudo. Then install a package with APT.
+
+```sh
+sudo apt update
+sudo apt install smarthealth
+```
+
+Installed packages receive updates through normal APT upgrades.
+See the [live package list](https://apt.amoruso.dev/#packages) for current
+versions and architectures.
+
+| Package | Supported architectures | Manual downloads |
+| --- | --- | --- |
+| [smarthealth](https://github.com/AKeeller/smarthealth) | `amd64`, `arm64`, `armhf` (ARMv7 or newer), `i386` | [GitHub Releases](https://github.com/AKeeller/smarthealth/releases) |
+
+## Archive keys
+
+The [public keyring](keys/akeeller-archive-keyring.gpg) contains two keys.
+
+| Purpose | Fingerprint |
+| --- | --- |
+| Primary key that certifies the signing subkey | `E35E 4991 B796 87BC E285 9569 1C25 8C2E 5762 7E82` |
+| Signing subkey for APT release metadata | `4A79 80B4 20DE B742 F264 46F1 688E 0CDF 309D 89A7` |
+
+Keep private keys and revocation certificates outside the checkout.
+GitHub Actions uses only the signing subkey to sign release metadata.
+
+## Development
+
+### Download packages
 
 With Docker running, run `make download` from the repository root.
 It builds the Debian tools image and reads every `packages/<name>.json`
@@ -21,7 +55,7 @@ a cached file. It discards invalid entries and downloads replacements.
 A failed verification stops the build. Investigate unexpected changes
 before updating a pinned digest.
 
-## Build the local archive
+### Build the local archive
 
 Run `make build` with Docker running. It runs `make download` first, then
 imports only the pinned packages into a fresh `reprepro` database in an
@@ -38,7 +72,7 @@ replacing the generated files in `public/`:
 Both `build/` and `public/` are excluded from Git. Running `make build`
 replaces the generated suite and removes any previous signatures.
 
-## Preview the website
+### Preview the website
 
 Run `make build` (or `make sign` for a signed archive), then `make serve`
 with Python 3 on the host. Open <http://127.0.0.1:8080/> and stop the server
@@ -57,7 +91,7 @@ The website and archive share the domain root. The build writes
 and `pool/`. Run `make test-signing` to check the generated instructions
 and assets along with the disposable signing test.
 
-## Sign and verify locally
+### Sign and verify locally
 
 Run `make sign` to rebuild from the pinned manifests, sign the new Release
 file and verify both signatures. Docker handles the build. The host needs
@@ -75,7 +109,7 @@ the signing fingerprint and compares the embedded Release text with
 the detached signature's input. It also checks the distributed keyring,
 the index checksums and the SHA-256 digests of the indexed packages.
 
-## Test installation and removal
+### Test installation and removal
 
 Run `make test` after `make sign`. It verifies the existing signed archive
 and runs fresh Debian 12 and 13 and Ubuntu 22.04, 24.04 and 26.04 containers
@@ -93,7 +127,7 @@ skip manual pages, so the test enables them for this installation. It then
 removes smarthealth and checks that its files disappeared. Docker removes
 each test container on exit. No host disk devices are required.
 
-## GitHub Actions
+## Deployment with GitHub Actions
 
 [Build, sign, test and deploy APT archive](.github/workflows/archive.yml) runs on
 pull requests, pushes to `main` and manual dispatch. The first job builds
@@ -102,7 +136,7 @@ container with a disposable key. To reproduce it locally, run `make build`
 followed by `make test-signing`.
 
 Only pushes and manual runs on `main` proceed to the `apt-signing` environment.
-Restrict that environment to the `main` branch and require a reviewer.
+The environment restricts deployment to `main` and requires reviewer approval.
 Before approving, check the exact commit, package origins and digests,
 workflow changes and any scripts that run on the signing runner.
 
@@ -122,22 +156,12 @@ A separate job deploys that artifact without rebuilding it. Only this job
 has Pages and OIDC write permissions. It uses the `github-pages` environment
 and has no access to the `apt-signing` environment secret.
 
-In Settings → Pages, select GitHub Actions as the source and set the custom
-domain to `apt.amoruso.dev`. The website is served at `/`, with the public
+### Hosting configuration
+
+GitHub Pages uses GitHub Actions as the source and enforces HTTPS for
+`apt.amoruso.dev`. The website is served at `/`, with the public
 keyring at `/akeeller-archive-keyring.gpg`, indexes under `/dists/` and
 packages under `/pool/`.
-
-## Archive keys
-
-The [public keyring](keys/akeeller-archive-keyring.gpg) contains two keys.
-
-| Purpose | Fingerprint |
-| --- | --- |
-| Primary key that certifies the signing subkey | `E35E 4991 B796 87BC E285 9569 1C25 8C2E 5762 7E82` |
-| Signing subkey for APT release metadata | `4A79 80B4 20DE B742 F264 46F1 688E 0CDF 309D 89A7` |
-
-Keep private keys and revocation certificates outside the checkout.
-Only the signing subkey will be used for automated signing.
 
 ## License
 
