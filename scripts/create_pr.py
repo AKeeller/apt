@@ -10,7 +10,8 @@ from update_history import history, reconsider
 from propose_update import describe, validate_proposal
 
 REPOSITORY = "AKeeller/apt"
-OID = r"[0-9a-f]{40}"
+# Git repositories use full SHA-1 or SHA-256 object IDs.
+OID = r"(?:[0-9a-f]{40}|[0-9a-f]{64})"
 
 REFS = """
 query CheckRefs($branch: String!) {
@@ -132,7 +133,7 @@ def existing_update(api, branch, name, base, head, opened, merged):
 
     if opened:
         # A stale report is recoverable only if its recorded head is still in the chain.
-        recorded = re.search(r"<!-- apt-update ([0-9a-f]{40}) -->", opened["body"])
+        recorded = re.search(rf"<!-- apt-update ({OID}) -->", opened["body"])
         if recorded and recorded[1] not in commits:
             raise ValueError("Update branch no longer contains the recorded PR head")
 

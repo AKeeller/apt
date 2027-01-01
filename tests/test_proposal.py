@@ -60,9 +60,9 @@ class ProposalTests(unittest.TestCase):
             with self.subTest(name=name), self.assertRaises(ValueError):
                 pr.validate_proposal(dict(self.candidate, package=name), self.proposal)
 
-    def simulate(self):
-        self.base = "a" * 40
-        self.oid = "b" * 40
+    def simulate(self, width=40):
+        self.base = "a" * width
+        self.oid = "b" * width
         self.signature = dict(__typename="GpgSignature", state="VALID", isValid=True,
                               wasSignedByGitHub=True)
         self.initial = dict(id="repo", base={"target": {"oid": self.base}}, head=None)
@@ -79,6 +79,19 @@ class ProposalTests(unittest.TestCase):
 
     def publish(self):
         return writer.create_update(self.api, self.candidate, self.proposal, self.base, "42")
+
+    def test_sha256_workflow_keeps_full_commit_ids(self):
+        self.simulate(width=64)
+        self.assertEqual(self.run_writer(), self.pull["url"])
+        self.assertEqual(self.api.call_args_list[3].kwargs["input"]["expectedHeadOid"], self.base)
+        self.assertIn(f"<!-- apt-update {self.oid} -->", self.api.call_args.kwargs["input"]["body"])
+
+    def test_reject_partial_or_malformed_commit_ids(self):
+        for oid in ("a" * 39, "a" * 41, "a" * 63, "a" * 65, "z" * 64):
+            self.simulate()
+            with self.subTest(oid=oid), self.assertRaisesRegex(ValueError, "base commit"):
+                self.run_writer(GITHUB_SHA=oid)
+            self.api.assert_not_called()
 
     def test_create_signed_commit_then_open_pr(self):
         self.simulate()
@@ -232,11 +245,12 @@ class ProposalTests(unittest.TestCase):
         self.assertEqual(self.mutations(), [])
 
     def test_detect_reset_to_earlier_bot_commit(self):
-        self.existing("1.0.5")
-        self.existing_pr["body"] = "<!-- apt-update " + "f" * 40 + " -->"
-        with self.assertRaisesRegex(ValueError, "recorded PR head"):
-            self.publish()
-        self.assertEqual(self.mutations(), [])
+        for width in (40, 64):
+            self.existing("1.0.5")
+            self.existing_pr["body"] = "<!-- apt-update " + "f" * width + " -->"
+            with self.subTest(width=width), self.assertRaisesRegex(ValueError, "recorded PR head"):
+                self.publish()
+            self.assertEqual(self.mutations(), [])
 
     def test_recover_after_branch_creation(self):
         self.existing("1.0.5", None)
