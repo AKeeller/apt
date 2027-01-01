@@ -75,14 +75,14 @@ li::before {
   align-items: start;
   justify-content: space-between;
   padding: 8px 14px 8px 20px;
-  background: light-dark(#101c32, #080e18);
-  color: #e4edff;
+  background: light-dark(#f2f6fd, #080e18);
+  color: light-dark(#111d34, #e4edff);
   border-radius: 12px;
 }
 pre { min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; padding-block: 10px; }
 pre, code { font: 14px/1.65 var(--mono); }
 .command button { flex: none; display: flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 6px; font-size: 13px; }
-.command button:hover { color: #a7cdff; }
+.command button:hover { color: light-dark(#1759dc, #a7cdff); }
 .fingerprint { color: var(--ink); background: var(--tint); }
 .fingerprint button:hover { color: var(--accent); }
 article { margin-top: 18px; border: 1px solid var(--line); border-radius: 14px; padding: 20px; }
