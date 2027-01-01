@@ -39,6 +39,32 @@ GitHub Actions uses only the signing subkey to sign release metadata.
 
 ## Development
 
+### Add or update a package
+
+With Docker running, choose a public GitHub release. Pass the version
+without the leading `v`. For example, in a catalog without smarthealth:
+
+```sh
+make add-package REPO=AKeeller/smarthealth VERSION=0.2.1
+make update-package PACKAGE=smarthealth VERSION=0.2.2
+```
+
+The first command discovers the Debian package name from the release assets.
+If multiple packages match, specify `PACKAGE=name`. Updates use the repository
+from the existing manifest, require a newer stable release and preserve all
+previous architectures. Both commands include newly supported architectures.
+
+The builder downloads the matching packages into temporary storage. It
+compares SHA-256 with GitHub asset digests and standard SHA-256 entries in
+`checksums.txt` when available. If neither source provides a digest, verify
+the printed hash independently before accepting the change. Digests from
+the same release do not establish who built the binaries.
+
+After validating the Debian metadata, the command writes one manifest and
+prints the diff. Review it and run `make build` and `make test-signing`.
+These commands leave committing, signing with the archive key and publishing
+to the maintainer. Run `make test-packages` for offline manifest tooling tests.
+
 ### Download packages
 
 With Docker running, run `make download` from the repository root.

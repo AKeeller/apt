@@ -17,6 +17,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+      - name: Test package management offline
+        run: make test-packages
       - run: make build
       - name: Test signing with a disposable key
         run: make test-signing

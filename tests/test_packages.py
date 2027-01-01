@@ -1,0 +1,119 @@
+"""Exercise package management with real Debian metadata and no network."""
+from contextlib import redirect_stdout
+import hashlib
+import io
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path("scripts").resolve()))
+import packages
+
+
+class PackageTests(unittest.TestCase):
+    def setUp(self):
+        work = tempfile.TemporaryDirectory()
+        self.addCleanup(work.cleanup)
+        self.root = Path(work.name)
+        self.repo = "owner/project"
+        self.path = self.root / "example.json"
+        self.asset = "example_1.2.3_arm64.deb"
+        self.release = dict(tag_name="v1.2.3", draft=False, prerelease=False,
+                            assets=[dict(name=self.asset), dict(name="checksums.txt")])
+        self.enterContext(patch.object(packages, "PACKAGES", self.root))
+        self.enterContext(patch.object(packages, "releases", return_value=self.release))
+        self.enterContext(patch.object(packages, "fetch", side_effect=self.fetch))
+        self.enterContext(redirect_stdout(io.StringIO()))
+
+    def build(self, architecture="arm64"):
+        control = self.root / "pkg/DEBIAN/control"
+        control.parent.mkdir(parents=True)
+        control.write_text(f"""Package: example
+Version: 1.2.3
+Architecture: {architecture}
+Maintainer: Test <test@example.invalid>
+Description: Temporary test package
+""")
+        subprocess.run(["dpkg-deb", "--root-owner-group", "--build", self.root / "pkg", self.root / self.asset],
+                       stdout=subprocess.DEVNULL, check=True)
+        self.data = (self.root / self.asset).read_bytes()
+        self.digest = hashlib.sha256(self.data).hexdigest()
+        self.checksum = f"{self.digest}  {self.asset}\n".encode()
+
+    def fetch(self, url, destination=None):
+        if destination is None:
+            self.assertTrue(url.endswith("/checksums.txt"))
+            return self.checksum
+        self.assertTrue(url.endswith("/" + self.asset))
+        destination.write_bytes(self.data)
+
+    def pin(self, version="1.2.2", arch="arm64"):
+        self.path.write_text(json.dumps(dict(name="example", repository=self.repo,
+                                             version=version, architectures={arch: "0" * 64})))
+        return self.path.read_bytes()
+
+    def add(self):
+        packages.prepare("add-package", self.repo, "", "1.2.3")
+
+    def update(self):
+        packages.prepare("update-package", "", "example", "1.2.3")
+
+    def test_add_and_reject_duplicate(self):
+        self.build()
+        self.add()
+        self.assertEqual(packages.read_manifest("example")["architectures"], {"arm64": self.digest})
+        with self.assertRaisesRegex(ValueError, "already exists"):
+            self.add()
+
+    def test_update_without_checksum_file(self):
+        self.pin()
+        self.build()
+        self.release["assets"] = [dict(name=self.asset, digest="sha256:" + self.digest)]
+        self.update()
+        self.assertEqual(packages.read_manifest("example")["version"], "1.2.3")
+
+    def test_failed_checks_preserve_pin(self):
+        original = self.pin()
+        self.build("amd64")
+        for checksum in (b"", self.checksum * 2, b"0" * 64 + self.checksum[64:]):
+            with patch.object(self, "checksum", checksum), self.assertRaisesRegex(ValueError, "checksum"):
+                self.update()
+        with self.assertRaisesRegex(ValueError, "metadata"):
+            self.update()
+        self.release["assets"][0]["digest"] = "sha256:" + "0" * 64
+        with self.assertRaisesRegex(ValueError, "digest mismatch"):
+            self.update()
+        self.assertEqual(self.path.read_bytes(), original)
+
+    def test_no_downgrades_or_dropped_architectures(self):
+        for version in ("1.2.3", "1.2.10"):
+            self.pin(version)
+            with self.assertRaisesRegex(ValueError, "newer"):
+                self.update()
+        self.pin(arch="amd64")
+        with self.assertRaisesRegex(ValueError, "Missing architectures"):
+            self.update()
+
+    def test_ambiguous_release_requires_package(self):
+        assets = [self.asset, "other_1.2.3_amd64.deb", "other_1.2.3_all.deb"]
+        with self.assertRaisesRegex(ValueError, "Choose PACKAGE"):
+            packages.select(assets, "1.2.3", "")
+        self.assertEqual(packages.select(assets, "1.2.3", "other"),
+                         ("other", {"amd64": assets[1]}))
+
+    def test_reject_unstable_and_invalid_inputs(self):
+        for field in ("draft", "prerelease"):
+            with patch.dict(self.release, {field: True}), self.assertRaisesRegex(ValueError, "stable"):
+                self.add()
+        with self.assertRaisesRegex(ValueError, "PACKAGE"):
+            packages.prepare("update-package", "", "../example", "1.2.3")
+        with self.assertRaisesRegex(ValueError, "REPO"):
+            packages.prepare("add-package", "../repo", "", "1.2.3")
+
+
+if __name__ == "__main__":
+    unittest.main()

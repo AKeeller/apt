@@ -2,15 +2,20 @@ IMAGE ?= akeeller/apt-builder:trixie
 
 TEST_IMAGES ?= debian:bookworm-slim debian:trixie-slim ubuntu:22.04 ubuntu:24.04 ubuntu:26.04
 
-RUN = docker run --rm --user "$$(id -u):$$(id -g)" \
+BUILDER = docker run --rm --user "$$(id -u):$$(id -g)" \
     -v "$(CURDIR)/scripts:/workspace/scripts:ro" \
-    -v "$(CURDIR)/config:/workspace/config:ro" \
+    -v "$(CURDIR)/config:/workspace/config:ro"
+
+RUN = $(BUILDER) \
     -v "$(CURDIR)/packages:/workspace/packages:ro"
 
-.PHONY: help image shell download build sign verify test test-signing serve
+.PHONY: add-package update-package test-packages help image shell download build sign verify test test-signing serve
 
 help:
 	@printf '%s\n' \
+	    'make add-package REPO=owner/repo VERSION=X.Y.Z [PACKAGE=name]' \
+	    'make update-package PACKAGE=name VERSION=X.Y.Z' \
+	    'make test-packages  Test manifest management offline' \
 	    'make help      Show available commands' \
 	    'make build     Generate the unsigned local APT archive' \
 	    'make download  Fetch and verify the pinned Debian packages' \
@@ -28,6 +33,14 @@ image:
 # Keep the checkout and host keyring out of the interactive container.
 shell: image
 	docker run --rm -it "$(IMAGE)"
+
+add-package update-package: image
+	$(BUILDER) -v "$(CURDIR)/packages:/workspace/packages" \
+	    -e REPO -e PACKAGE -e VERSION "$(IMAGE)" python3 scripts/packages.py $@
+
+test-packages: image
+	$(BUILDER) --network none -v "$(CURDIR)/tests:/workspace/tests:ro" \
+	    "$(IMAGE)" python3 -B tests/test_packages.py
 
 download: image
 	mkdir -p build/downloads

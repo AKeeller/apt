@@ -1,0 +1,166 @@
+"""Prepare pinned Debian manifests from public GitHub releases inside the builder."""
+import difflib
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+
+PACKAGES = Path("packages")
+VERSION = r"[0-9]+\.[0-9]+\.[0-9]+"
+NAME = r"[a-z0-9][a-z0-9+.-]+"
+REPO = r"[A-Za-z0-9-]+/[A-Za-z0-9_][A-Za-z0-9_.-]*"
+
+
+def require(pattern, value, field):
+    if not re.fullmatch(pattern, value):
+        raise ValueError(f"Missing or invalid {field}: {value!r}")
+    return value
+
+
+def number(version):
+    return tuple(map(int, version.split(".")))
+
+
+def fetch(url, destination=None):
+    cmd = ["curl", "-qfsSL", "--proto", "=https", "--retry", "3",
+           "--connect-timeout", "15", "--max-time", "300", url]
+    if destination:
+        subprocess.run(cmd + ["-o", destination], check=True)
+    else:
+        return subprocess.check_output(cmd)
+
+
+def releases(repo, endpoint):
+    return json.loads(fetch(f"https://api.github.com/repos/{repo}/releases{endpoint}"))
+
+
+def stable(release):
+    return (not release["draft"] and not release["prerelease"]
+            and re.fullmatch("v" + VERSION, release["tag_name"]) is not None)
+
+
+def supported():
+    for line in Path("config/distributions").read_text().splitlines():
+        if line.startswith("Architectures:"):
+            return line.split()[1:]
+    raise ValueError("Missing Architectures in config/distributions")
+
+
+def validate(manifest, name):
+    subprocess.run(["jq", "-es", "--arg", "filename", name, "--argjson", "supported",
+                    json.dumps(supported()), "-f", "scripts/manifest.jq"],
+                   input=json.dumps(manifest), text=True, stdout=subprocess.DEVNULL, check=True)
+
+
+def read_manifest(name):
+    path = PACKAGES / f"{name}.json"
+    manifest = json.loads(path.read_text())
+    validate(manifest, name)
+    return manifest
+
+
+def select(assets, version, name):
+    choices = {}
+    architectures = supported()
+    for filename in assets:
+        match = re.fullmatch(rf"({NAME})_{re.escape(version)}_([a-z0-9-]+)\.deb", filename)
+        if match and match[2] in architectures:
+            choices.setdefault(match[1], {})[match[2]] = filename
+    if not name and len(choices) > 1:
+        raise ValueError("Choose PACKAGE from " + ", ".join(sorted(choices)))
+    if not name and choices:
+        name = next(iter(choices))
+    if name not in choices:
+        raise ValueError(f"No supported Debian packages for {name or 'this release'} {version}")
+    return name, choices[name]
+
+
+def verify(path, name, version, arch, checksums, github_digest):
+    with path.open("rb") as stream:
+        digest = hashlib.file_digest(stream, "sha256").hexdigest()
+    if github_digest and github_digest != "sha256:" + digest:
+        raise ValueError(f"GitHub digest mismatch for {path.name}")
+    if checksums is not None:
+        entries = re.findall(rf"^([0-9a-fA-F]{{64}}) [ *]{re.escape(path.name)}$",
+                             checksums, re.MULTILINE)
+        if len(entries) != 1 or entries[0].lower() != digest:
+            raise ValueError(f"Missing, duplicate or incorrect checksum for {path.name}")
+    elif not github_digest:
+        print(f"Warning: no upstream digest for {path.name}. Verify {digest} independently.",
+              file=sys.stderr)
+    info = subprocess.check_output(["dpkg-deb", "--show",
+        "--showformat=${Package} ${Version} ${Architecture}", path], text=True)
+    if info != f"{name} {version} {arch}":
+        raise ValueError(f"Unexpected metadata for {path.name}: {info!r}")
+    return digest
+
+
+def write_manifest(manifest, old):
+    name = manifest["name"]
+    validate(manifest, name)
+    path = PACKAGES / f"{name}.json"
+    before = path.read_text() if old else ""
+    after = json.dumps(manifest, indent=2) + "\n"
+    if old and json.loads(before) != old:
+        raise ValueError(f"{path} changed during download. Retry.")
+    # Keep incomplete files outside the manifest glob on the same filesystem.
+    with tempfile.TemporaryDirectory(dir=PACKAGES) as stage:
+        candidate = Path(stage) / "manifest"
+        candidate.write_text(after)
+        if old:
+            candidate.replace(path)
+        else:
+            os.link(candidate, path)
+    print("".join(difflib.unified_diff(before.splitlines(True), after.splitlines(True),
+                                       str(path) if old else "/dev/null", str(path))), end="")
+
+
+def prepare(action, repo, name, version):
+    require(VERSION, version, "VERSION (X.Y.Z)")
+    old = None
+    if action == "update-package":
+        require(NAME, name, "PACKAGE")
+        old = read_manifest(name)
+        repo = old["repository"]
+        if number(version) <= number(old["version"]):
+            raise ValueError(f"VERSION must be newer than {old['version']}")
+    elif name:
+        require(NAME, name, "PACKAGE")
+    require(REPO, repo, "REPO (owner/repository)")
+    tag = "v" + version
+    release = releases(repo, "/tags/" + tag)
+    if not stable(release) or release["tag_name"] != tag:
+        raise ValueError(f"Expected a stable release tagged {tag}")
+    assets = {asset["name"]: asset for asset in release["assets"]}
+    name, files = select(assets, version, name)
+    if not old and (PACKAGES / f"{name}.json").exists():
+        raise ValueError(f"{name} already exists. Use make update-package.")
+    if old:
+        missing = old["architectures"].keys() - files.keys()
+        if missing:
+            raise ValueError("Missing architectures: " + ", ".join(sorted(missing)))
+    base = f"https://github.com/{repo}/releases/download/{tag}/"
+    checksums = None
+    if "checksums.txt" in assets:
+        checksums = fetch(base + "checksums.txt").decode().replace("\r\n", "\n")
+    digests = {}
+    with tempfile.TemporaryDirectory() as work:
+        for arch, filename in sorted(files.items()):
+            path = Path(work) / filename
+            fetch(base + filename, path)
+            digests[arch] = verify(path, name, version, arch, checksums,
+                                   assets[filename].get("digest"))
+            print(f"Verified {filename}")
+    write_manifest(dict(name=name, repository=repo, version=version, architectures=digests), old)
+
+
+if __name__ == "__main__":
+    try:
+        prepare(sys.argv[1], os.getenv("REPO", ""), os.getenv("PACKAGE", ""),
+                os.getenv("VERSION", ""))
+    except (ValueError, KeyError, OSError, subprocess.CalledProcessError) as error:
+        sys.exit(f"Package error: {error}")
