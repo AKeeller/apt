@@ -7,7 +7,7 @@ RUN = docker run --rm --user "$$(id -u):$$(id -g)" \
     -v "$(CURDIR)/config:/workspace/config:ro" \
     -v "$(CURDIR)/packages:/workspace/packages:ro"
 
-.PHONY: help image shell download build sign verify test test-signing
+.PHONY: help image shell download build sign verify test test-signing serve
 
 help:
 	@printf '%s\n' \
@@ -16,6 +16,7 @@ help:
 	    'make download  Fetch and verify the pinned Debian packages' \
 	    'make image     Build the Debian repository tools image' \
 	    'make shell     Open a disposable Bash shell in the image' \
+	    'make serve     Preview public/ on http://127.0.0.1:8080' \
 	    'make sign      Build, sign and verify the archive locally' \
 	    'make test      Test installation and removal in disposable containers' \
 	    'make test-signing  Test CI signing with an offline disposable key' \
@@ -68,3 +69,7 @@ test-signing: image
 	    -v "$(CURDIR)/tests:/source/tests:ro" \
 	    -v "$(CURDIR)/public:/source/public:ro" \
 	    "$(IMAGE)" bash /source/tests/sign-ci.sh
+
+serve:
+	test -f public/index.html
+	python3 -m http.server 8080 --bind 127.0.0.1 --directory public

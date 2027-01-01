@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Runs inside a disposable, offline builder with read-only inputs under /source.
 set -euo pipefail
+python3 /source/tests/site.py
 cd "$(mktemp -d)"
 cp -R /source/scripts /source/public .
 mkdir keys config

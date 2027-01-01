@@ -1,6 +1,6 @@
 # AKeeller APT repository
 
-This project will publish Debian packages at `https://apt.amoruso.dev`, starting
+This project builds the website and Debian packages for `https://apt.amoruso.dev`, starting
 with [smarthealth](https://github.com/AKeeller/smarthealth). The archive is
 still in development. Until it goes live, use the
 [smarthealth releases](https://github.com/AKeeller/smarthealth/releases).
@@ -37,6 +37,25 @@ replacing the generated files in `public/`:
 
 Both `build/` and `public/` are excluded from Git. Running `make build`
 replaces the generated suite and removes any previous signatures.
+
+## Preview the website
+
+Run `make build` (or `make sign` for a signed archive), then `make serve`
+with Python 3 on the host. Open <http://127.0.0.1:8080/> and stop the server
+with Ctrl+C. The preview serves only `public/` on loopback. Its installation
+commands target the production domain and require the live deployment.
+
+The builder renders the templates in `web/` with Python's standard library.
+It reads the validated package plan, Debian descriptions and public keyring.
+The quick install block combines the individual setup steps with the
+smarthealth install command. The displayed key digest detects download
+corruption. Check the fingerprint against an independently trusted copy
+when establishing trust.
+
+The website and archive share the domain root. The build writes
+`index.html`, `style.css`, `script.js` and `favicon.svg` next to `dists/`
+and `pool/`. Run `make test-signing` to check the generated instructions
+and assets along with the disposable signing test.
 
 ## Sign and verify locally
 
