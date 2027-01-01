@@ -56,6 +56,24 @@ the signing fingerprint and compares the embedded Release text with
 the detached signature's input. It also checks the distributed keyring,
 the index checksums and the SHA-256 digests of the indexed packages.
 
+## Test installation and removal
+
+Run `make test` after `make sign`. It verifies the existing signed archive
+and runs fresh Debian 12 and 13 and Ubuntu 22.04, 24.04 and 26.04 containers
+on Docker's default architecture. To run one image, use
+`make test TEST_IMAGES=debian:trixie-slim`.
+
+Each container mounts `public/` read-only as a local APT source and installs
+the public key with `Signed-By`. Network access is needed for container
+images, distribution indexes and dependencies. The test requests only
+`smarthealth` and checks that APT installs `smartmontools` automatically.
+
+The test checks the installed architecture, pinned version, executable,
+manual page and Bash, Zsh and Fish completions. Minimal images normally
+skip manual pages, so the test enables them for this installation. It then
+removes smarthealth and checks that its files disappeared. Docker removes
+each test container on exit. No host disk devices are required.
+
 ## Archive keys
 
 The [public keyring](keys/akeeller-archive-keyring.gpg) contains two keys.

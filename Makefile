@@ -1,11 +1,13 @@
 IMAGE ?= akeeller/apt-builder:trixie
 
+TEST_IMAGES ?= debian:bookworm-slim debian:trixie-slim ubuntu:22.04 ubuntu:24.04 ubuntu:26.04
+
 RUN = docker run --rm --user "$$(id -u):$$(id -g)" \
     -v "$(CURDIR)/scripts:/workspace/scripts:ro" \
     -v "$(CURDIR)/config:/workspace/config:ro" \
     -v "$(CURDIR)/packages:/workspace/packages:ro"
 
-.PHONY: help image shell download build sign verify
+.PHONY: help image shell download build sign verify test
 
 help:
 	@printf '%s\n' \
@@ -15,6 +17,7 @@ help:
 	    'make image     Build the Debian repository tools image' \
 	    'make shell     Open a disposable Bash shell in the image' \
 	    'make sign      Build, sign and verify the archive locally' \
+	    'make test      Test installation and removal in disposable containers' \
 	    'make verify    Verify the existing signed archive'
 
 image:
@@ -43,3 +46,15 @@ sign: build
 
 verify:
 	bash scripts/verify.sh
+
+test: verify image
+	@set -e; \
+	version=$$($(RUN) --network none "$(IMAGE)" jq -er .version packages/smarthealth.json); \
+	failed=0; \
+	for image in $(TEST_IMAGES); do \
+	    echo "Testing $$image"; \
+	    docker run --rm -v "$(CURDIR)/public:/archive:ro" \
+	        -v "$(CURDIR)/tests/install.sh:/install.sh:ro" \
+	        "$$image" bash /install.sh "$$version" || failed=1; \
+	done; \
+	exit $$failed
