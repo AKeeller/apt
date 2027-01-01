@@ -39,39 +39,19 @@ GitHub Actions uses only the signing subkey to sign release metadata.
 
 ## Development
 
-### Check for updates
+See the [contributor guide](CONTRIBUTING.md) for release requirements,
+manifest fields, package-specific tests and the publication checklist.
 
-Run `make check-updates` to compare each manifest with the highest stable
-`vX.Y.Z` release in its public GitHub repository. The command lists missing
-architectures for incomplete releases and suggests an update command for
-complete ones. It reads release metadata only. Download and verification
-happen when you run the suggested command. No GitHub CLI or token is needed.
+| Task | Command |
+| --- | --- |
+| [Check for updates](CONTRIBUTING.md#update-a-package) | `make check-updates` |
+| [Add a package](CONTRIBUTING.md#add-a-package) | `make add-package REPO=owner/repo VERSION=X.Y.Z` |
+| [Update a package](CONTRIBUTING.md#update-a-package) | `make update-package PACKAGE=name VERSION=X.Y.Z` |
+| [Remove a package](CONTRIBUTING.md#remove-a-package) | Retire the manifest and update the catalog. |
 
-### Add or update a package
-
-With Docker running, choose a public GitHub release. Pass the version
-without the leading `v`. For example, in a catalog without smarthealth:
-
-```sh
-make add-package REPO=AKeeller/smarthealth VERSION=0.2.1
-make update-package PACKAGE=smarthealth VERSION=0.2.2
-```
-
-The first command discovers the Debian package name from the release assets.
-If multiple packages match, specify `PACKAGE=name`. Updates use the repository
-from the existing manifest, require a newer stable release and preserve all
-previous architectures. Both commands include newly supported architectures.
-
-The builder downloads the matching packages into temporary storage. It
-compares SHA-256 with GitHub asset digests and standard SHA-256 entries in
-`checksums.txt` when available. If neither source provides a digest, verify
-the printed hash independently before accepting the change. Digests from
-the same release do not establish who built the binaries.
-
-After validating the Debian metadata, the command writes one manifest and
-prints the diff. Review it and run `make build` and `make test-signing`.
-These commands leave committing, signing with the archive key and publishing
-to the maintainer. Run `make test-packages` for offline manifest tooling tests.
+Run these commands from the repository root with Docker running. Public
+release discovery requires no GitHub CLI or token. Adding or updating a
+package writes a local manifest and prints a diff for review.
 
 ### Download packages
 
