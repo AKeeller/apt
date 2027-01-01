@@ -214,7 +214,7 @@ def latest_release(repo):
         page += 1
 
 
-def check_updates(summary=None, output=None):
+def check_updates(summary=None, output=None, selection=""):
     cache = {}
     updates = []
     rows = []
@@ -260,6 +260,11 @@ def check_updates(summary=None, output=None):
         link = f"https://github.com/{repo}/releases/tag/v{version}"
         rows.append(f"| `{name}` | {current} | [v{version}]({link}) | {result} |")
 
+    if selection and not errors:
+        updates = [item for item in updates if selection == f"{item['package']}@{item['version']}"]
+        if not updates:
+            errors.append("Reconsideration requires an exact package@version from the available updates")
+
     if summary:
         with Path(summary).open("a") as report:
             print("## APT release discovery\n", file=report)
@@ -268,7 +273,9 @@ def check_updates(summary=None, output=None):
             print("\n".join(rows), file=report)
             if errors:
                 print("\n**Discovery failed.** Check the job log before updating.", file=report)
-            print("\nOnly release metadata was checked. Follow the "
+            if selection and not errors:
+                print(f"\nManual reconsideration is limited to `{selection}`.", file=report)
+            print("\nDiscovery checks release metadata only. Follow the "
                   "[update guide](https://github.com/AKeeller/apt/blob/main/CONTRIBUTING.md#update-a-package) "
                   "to verify packages and review changes.", file=report)
     if errors:
@@ -284,7 +291,8 @@ def check_updates(summary=None, output=None):
 if __name__ == "__main__":
     try:
         if sys.argv[1:] == ["check-updates"]:
-            check_updates(os.getenv("GITHUB_STEP_SUMMARY"), os.getenv("GITHUB_OUTPUT"))
+            check_updates(os.getenv("GITHUB_STEP_SUMMARY"), os.getenv("GITHUB_OUTPUT"),
+                          os.getenv("RECONSIDER_UPDATE", ""))
         elif sys.argv[1:] == ["verify-update"]:
             # Standard output is reserved for the fully verified proposal.
             print(json.dumps(verify_update(json.load(sys.stdin)), separators=(",", ":")))

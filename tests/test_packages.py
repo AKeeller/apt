@@ -277,6 +277,30 @@ Description: Temporary test package
         self.assertEqual([u["package"] for u in json.loads(fields["updates"])], ["example", "other"])
         packages.releases.assert_called_once()
 
+    def test_manual_retry_selects_only_the_named_eligible_release(self):
+        self.pin()
+        other = dict(packages.read_manifest("example"), name="other")
+        (self.root / "other.json").write_text(json.dumps(other))
+        self.release["assets"].append(dict(name="other_1.2.3_arm64.deb"))
+        packages.releases.return_value = [self.release]
+        output = self.root / "outputs"
+        summary = self.root / "summary"
+        packages.check_updates(summary, output, "other@1.2.3")
+        fields = dict(line.split("=", 1) for line in output.read_text().splitlines())
+        self.assertEqual(json.loads(fields["updates"]), [
+            {"package": "other", "current": "1.2.2", "version": "1.2.3"}
+        ])
+        self.assertIn("limited to `other@1.2.3`", summary.read_text())
+
+    def test_unknown_or_ineligible_retry_never_falls_back_to_all_updates(self):
+        self.pin()
+        packages.releases.return_value = [self.release]
+        output = self.root / "outputs"
+        for selection in ("example", "other@1.2.3", "example@1.2.2", "example@1.2.4"):
+            with self.subTest(selection=selection), self.assertRaisesRegex(ValueError, "exact package"):
+                packages.check_updates(output=output, selection=selection)
+            self.assertFalse(output.exists())
+
     def test_check_fails_without_stable_releases(self):
         self.pin()
         packages.releases.return_value = []
