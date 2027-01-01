@@ -51,16 +51,8 @@ verify:
 	bash scripts/verify.sh
 
 test: verify image
-	@set -e; \
-	version=$$($(RUN) --network none "$(IMAGE)" jq -er .version packages/smarthealth.json); \
-	failed=0; \
-	for image in $(TEST_IMAGES); do \
-	    echo "Testing $$image"; \
-	    docker run --rm -v "$(CURDIR)/public:/archive:ro" \
-	        -v "$(CURDIR)/tests/install.sh:/install.sh:ro" \
-	        "$$image" bash /install.sh "$$version" || failed=1; \
-	done; \
-	exit $$failed
+	@plan=$$($(RUN) --network none "$(IMAGE)" bash scripts/plan.sh) && \
+	    printf '%s\n' "$$plan" | bash tests/matrix.sh $(TEST_IMAGES)
 
 # Exercise the CI signer on a copy of the current archive, without real secrets.
 test-signing: image

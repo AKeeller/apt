@@ -116,16 +116,17 @@ and runs fresh Debian 12 and 13 and Ubuntu 22.04, 24.04 and 26.04 containers
 on Docker's default architecture. To run one image, use
 `make test TEST_IMAGES=debian:trixie-slim`.
 
-Each container mounts `public/` read-only as a local APT source and installs
-the public key with `Signed-By`. Network access is needed for container
-images, distribution indexes and dependencies. The test requests only
-`smarthealth` and checks that APT installs `smartmontools` automatically.
+Each package is tested in a fresh container for each image matching a
+manifest architecture. The test fails if no packages can run. Containers
+mount `public/` read-only as a local APT source and use `Signed-By`.
+Network access is needed for images, distribution indexes and dependencies.
 
-The test checks the installed architecture, pinned version, executable,
-manual page and Bash, Zsh and Fish completions. Minimal images normally
-skip manual pages, so the test enables them for this installation. It then
-removes smarthealth and checks that its files disappeared. Docker removes
-each test container on exit. No host disk devices are required.
+The common checks cover the APT candidate, archive URI, SHA-256 digest,
+installed version, architecture, dependencies, removal and purge. Optional
+`tests/packages/<name>.sh` scripts run in the container with the phase
+(`before`, `installed` or `removed`) and pinned version as arguments.
+For example, the smarthealth checks cover automatic smartmontools installation,
+the executable, manual page, shell completions and file removal.
 
 ## Deployment with GitHub Actions
 

@@ -1,10 +1,18 @@
 #!/usr/bin/env bash
-# Run only inside the disposable distribution containers launched by make test.
+# Run only inside a fresh distribution container launched by make test.
 set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive LC_ALL=C
-expected=${1:?expected smarthealth version}
+name=${1:?expected package name}
+expected=${2:?expected package version}
+digest=${3:?expected package digest}
 arch=$(dpkg --print-architecture)
-trap 'echo "Install test failed on line $LINENO: $BASH_COMMAND" >&2' ERR
+trap 'echo "Install test failed for $name on line $LINENO: $BASH_COMMAND" >&2' ERR
+
+hook() {
+  if [[ -f /tests/packages/$name.sh ]]; then
+    bash /tests/packages/"$name.sh" "$1" "$expected"
+  fi
+}
 
 install -Dm644 /archive/akeeller-archive-keyring.gpg /etc/apt/keyrings/akeeller.gpg
 cat >/etc/apt/sources.list.d/akeeller.sources <<'SOURCE'
@@ -16,34 +24,30 @@ Signed-By: /etc/apt/keyrings/akeeller.gpg
 SOURCE
 
 apt-get -qq --error-on=any -o Acquire::Retries=2 update
-apt-cache policy smarthealth
-candidate=$(apt-cache policy smarthealth | awk '/Candidate:/ {print $2}')
+apt-cache policy "$name"
+candidate=$(apt-cache policy "$name" | awk '/Candidate:/ {print $2}')
 test "$candidate" = "$expected"
+# Reject a same-version package from a distribution mirror or stale archive.
+uri=$(apt-get --print-uris download "$name")
+echo "$uri"
+[[ $uri == "'file:/archive/pool/"* ]]
+[[ $uri == *"SHA256:$digest"* ]]
 
-# Request only smarthealth so APT must resolve smartmontools itself.
-test ! -e /usr/sbin/smartctl
-# Minimal images exclude man pages by default. Exercise normal desktop/server unpacking.
+hook before
+# Minimal images normally skip man pages. Exercise normal server unpacking.
 apt-get -y -qq --no-install-recommends \
-  -o 'Dpkg::Options::=--path-include=/usr/share/man/*' install smarthealth
-test "$(dpkg-query -W -f='${Version}' smarthealth)" = "$expected"
-test "$(dpkg-query -W -f='${Architecture}' smarthealth)" = "$arch"
-test "$(dpkg-query -W -f='${Status}' smartmontools)" = 'install ok installed'
-smartctl --version | sed -n '1p'
-reported=$(smarthealth --version)
-echo "$reported"
-[[ $reported == "smarthealth $expected "* ]]
+  -o 'Dpkg::Options::=--path-include=/usr/share/man/*' install "$name"
+test "$(dpkg-query -W -f='${Status}' "$name")" = 'install ok installed'
+test "$(dpkg-query -W -f='${Version}' "$name")" = "$expected"
+test "$(dpkg-query -W -f='${Architecture}' "$name")" = "$arch"
+apt-get check -qq
+hook installed
 
-manpage=/usr/share/man/man1/smarthealth.1.gz
-bash_file=/usr/share/bash-completion/completions/smarthealth
-zsh_file=/usr/share/zsh/vendor-completions/_smarthealth
-fish_file=/usr/share/fish/vendor_completions.d/smarthealth.fish
-gzip -dc "$manpage" | grep -i '^\.TH SMARTHEALTH 1'
-smarthealth completion bash | cmp - "$bash_file"
-smarthealth completion zsh | cmp - "$zsh_file"
-smarthealth completion fish | cmp - "$fish_file"
-
-apt-get -y -qq remove smarthealth
-for path in /usr/bin/smarthealth "$manpage" "$bash_file" "$zsh_file" "$fish_file"; do
-  test ! -e "$path"
-done
-echo "Passed smarthealth $expected on $arch"
+apt-get -y -qq remove "$name"
+status=$(dpkg-query -W -f='${db:Status-Status}' "$name" 2>/dev/null || true)
+[[ -z $status || $status == config-files || $status == not-installed ]]
+hook removed
+apt-get -y -qq purge "$name"
+status=$(dpkg-query -W -f='${db:Status-Status}' "$name" 2>/dev/null || true)
+[[ -z $status || $status == not-installed ]]
+echo "Passed $name $expected on $arch"
