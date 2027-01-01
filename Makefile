@@ -39,6 +39,7 @@ build: download
 	$(RUN) --network none \
 	    -v "$(CURDIR)/build/downloads:/workspace/build/downloads:ro" \
 	    -v "$(CURDIR)/keys/akeeller-archive-keyring.gpg:/workspace/keys/akeeller-archive-keyring.gpg:ro" \
+	    -v "$(CURDIR)/web:/workspace/web:ro" \
 	    -v "$(CURDIR)/public:/workspace/public" \
 	    "$(IMAGE)" bash scripts/build.sh
 

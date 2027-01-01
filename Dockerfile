@@ -9,6 +9,7 @@ RUN apt-get update \
         gpgv \
         jq \
         make \
+        python3 \
         reprepro \
     && rm -rf /var/lib/apt/lists/*
 

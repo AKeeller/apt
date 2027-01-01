@@ -25,7 +25,8 @@ trap 'rm -rf -- "$stage"' EXIT
 cp -R "$repo/dists" "$repo/pool" "$stage/"
 cp keys/akeeller-archive-keyring.gpg "$stage/"
 bash scripts/check-archive.sh "$stage"
-for entry in dists pool akeeller-archive-keyring.gpg; do
+python3 scripts/generate-site.py "$stage" "$repo/plan"
+for entry in dists pool akeeller-archive-keyring.gpg index.html style.css script.js favicon.svg; do
   rm -rf -- "public/$entry"
   mv "$stage/$entry" public/
 done
