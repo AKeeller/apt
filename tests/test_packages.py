@@ -114,6 +114,36 @@ Description: Temporary test package
         with self.assertRaisesRegex(ValueError, "REPO"):
             packages.prepare("add-package", "../repo", "", "1.2.3")
 
+    def test_check_paginates_and_ignores_unstable_tags(self):
+        original = self.pin()
+        stable = dict(self.release, tag_name="v1.2.10", assets=[dict(name="example_1.2.10_arm64.deb")])
+        first = [self.release] * 97 + [dict(stable, tag_name="v3.0.0", draft=True),
+                                     dict(stable, tag_name="v2.0.0", prerelease=True),
+                                     dict(stable, tag_name="v4.0.0-rc.1")]
+        with patch.object(packages, "releases", side_effect=[first, [stable]]) as api:
+            packages.check_updates()
+            api.assert_called_with(self.repo, "?per_page=100&page=2")
+        self.assertIn("make update-package PACKAGE=example VERSION=1.2.10", sys.stdout.getvalue())
+        self.assertEqual(self.path.read_bytes(), original)
+        packages.fetch.assert_not_called()
+
+    def test_check_reports_missing_architectures_and_shares_repo_lookup(self):
+        self.pin(arch="amd64")
+        other = dict(packages.read_manifest("example"), name="other", version="1.2.3")
+        (self.root / "other.json").write_text(json.dumps(other))
+        packages.releases.return_value = [self.release]
+        packages.check_updates()
+        packages.releases.assert_called_once()
+        self.assertIn("missing amd64", sys.stdout.getvalue())
+        self.assertIn("other 1.2.3: no newer", sys.stdout.getvalue())
+        self.assertNotIn("make update-package", sys.stdout.getvalue())
+
+    def test_check_fails_without_stable_releases(self):
+        self.pin()
+        packages.releases.return_value = []
+        with self.assertRaisesRegex(ValueError, "No stable"):
+            packages.check_updates()
+
 
 if __name__ == "__main__":
     unittest.main()

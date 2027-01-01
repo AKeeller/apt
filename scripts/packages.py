@@ -158,9 +158,60 @@ def prepare(action, repo, name, version):
     write_manifest(dict(name=name, repository=repo, version=version, architectures=digests), old)
 
 
+def latest_release(repo):
+    """Tags can be published out of version order, including maintenance releases."""
+    latest = None
+    page = 1
+    while True:
+        batch = releases(repo, f"?per_page=100&page={page}")
+        if not isinstance(batch, list):
+            raise ValueError(f"Unexpected release list for {repo}")
+        for release in batch:
+            if not stable(release):
+                continue
+            if latest is None or number(release["tag_name"][1:]) > number(latest["tag_name"][1:]):
+                latest = release
+        if len(batch) < 100:
+            return latest
+        page += 1
+
+
+def check_updates():
+    cache = {}
+    paths = sorted(PACKAGES.glob("*.json"))
+    if not paths:
+        raise ValueError("No package manifests found")
+    for path in paths:
+        name = path.stem
+        package = read_manifest(name)
+        repo = package["repository"]
+        current = package["version"]
+        if repo not in cache:
+            cache[repo] = latest_release(repo)
+        latest = cache[repo]
+        if latest is None:
+            raise ValueError(f"No stable vX.Y.Z releases found for {repo}")
+        version = latest["tag_name"][1:]
+        if number(version) <= number(current):
+            print(f"{name} {current}: no newer stable release (latest: {version})")
+            continue
+        assets = {asset["name"] for asset in latest["assets"]}
+        missing = [arch for arch in package["architectures"]
+                   if f"{name}_{version}_{arch}.deb" not in assets]
+        if missing:
+            print(f"{name} {current} -> {version}: incomplete release, missing {', '.join(missing)}")
+        else:
+            print(f"{name} {current} -> {version}: make update-package PACKAGE={name} VERSION={version}")
+
+
 if __name__ == "__main__":
     try:
-        prepare(sys.argv[1], os.getenv("REPO", ""), os.getenv("PACKAGE", ""),
-                os.getenv("VERSION", ""))
+        if sys.argv[1:] == ["check-updates"]:
+            check_updates()
+        elif sys.argv[1:] in (["add-package"], ["update-package"]):
+            prepare(sys.argv[1], os.getenv("REPO", ""), os.getenv("PACKAGE", ""),
+                    os.getenv("VERSION", ""))
+        else:
+            sys.exit("Expected add-package, update-package or check-updates")
     except (ValueError, KeyError, OSError, subprocess.CalledProcessError) as error:
         sys.exit(f"Package error: {error}")

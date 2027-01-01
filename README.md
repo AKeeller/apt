@@ -39,6 +39,14 @@ GitHub Actions uses only the signing subkey to sign release metadata.
 
 ## Development
 
+### Check for updates
+
+Run `make check-updates` to compare each manifest with the highest stable
+`vX.Y.Z` release in its public GitHub repository. The command lists missing
+architectures for incomplete releases and suggests an update command for
+complete ones. It reads release metadata only. Download and verification
+happen when you run the suggested command. No GitHub CLI or token is needed.
+
 ### Add or update a package
 
 With Docker running, choose a public GitHub release. Pass the version

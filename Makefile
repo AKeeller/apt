@@ -9,12 +9,13 @@ BUILDER = docker run --rm --user "$$(id -u):$$(id -g)" \
 RUN = $(BUILDER) \
     -v "$(CURDIR)/packages:/workspace/packages:ro"
 
-.PHONY: add-package update-package test-packages help image shell download build sign verify test test-signing serve
+.PHONY: check-updates add-package update-package test-packages help image shell download build sign verify test test-signing serve
 
 help:
 	@printf '%s\n' \
 	    'make add-package REPO=owner/repo VERSION=X.Y.Z [PACKAGE=name]' \
 	    'make update-package PACKAGE=name VERSION=X.Y.Z' \
+	    'make check-updates  List newer stable releases without changing manifests' \
 	    'make test-packages  Test manifest management offline' \
 	    'make help      Show available commands' \
 	    'make build     Generate the unsigned local APT archive' \
@@ -37,6 +38,9 @@ shell: image
 add-package update-package: image
 	$(BUILDER) -v "$(CURDIR)/packages:/workspace/packages" \
 	    -e REPO -e PACKAGE -e VERSION "$(IMAGE)" python3 scripts/packages.py $@
+
+check-updates: image
+	$(RUN) "$(IMAGE)" python3 scripts/packages.py $@
 
 test-packages: image
 	$(BUILDER) --network none -v "$(CURDIR)/tests:/workspace/tests:ro" \
