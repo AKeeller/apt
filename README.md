@@ -35,8 +35,26 @@ replacing the generated files in `public/`:
   smarthealth under `s/smarthealth/` based on its source package name.
 - `akeeller-archive-keyring.gpg` is a copy of the public keyring.
 
-Both `build/` and `public/` are excluded from Git. The archive is unsigned
-at this stage. Keep it local until signing and verification are in place.
+Both `build/` and `public/` are excluded from Git. Running `make build`
+replaces the generated suite and removes any previous signatures.
+
+## Sign and verify locally
+
+Run `make sign` to rebuild from the pinned manifests, sign the new Release
+file and verify both signatures. Docker handles the build. The host needs
+Bash, GnuPG (`gpg` and `gpgv`), `sha256sum` and the signing subkey identified
+in [config/signing-subkey](config/signing-subkey). Unlock it through the
+local GPG prompt if requested. No private key is mounted in Docker.
+
+The output in `public/dists/stable/` includes the clear-signed `InRelease`
+and an ASCII-armored detached signature, `Release.gpg`. A failed signing
+run can leave the rebuilt archive unsigned. Keep it local.
+
+Run `make verify` to check the current files without rebuilding or signing.
+It uses an isolated GPG home and the committed public keyring, checks
+the signing fingerprint and compares the embedded Release text with
+the detached signature's input. It also checks the distributed keyring,
+the index checksums and the SHA-256 digests of the indexed packages.
 
 ## Archive keys
 

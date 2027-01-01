@@ -5,7 +5,7 @@ RUN = docker run --rm --user "$$(id -u):$$(id -g)" \
     -v "$(CURDIR)/config:/workspace/config:ro" \
     -v "$(CURDIR)/packages:/workspace/packages:ro"
 
-.PHONY: help image shell download build
+.PHONY: help image shell download build sign verify
 
 help:
 	@printf '%s\n' \
@@ -13,7 +13,9 @@ help:
 	    'make build     Generate the unsigned local APT archive' \
 	    'make download  Fetch and verify the pinned Debian packages' \
 	    'make image     Build the Debian repository tools image' \
-	    'make shell     Open a disposable Bash shell in the image'
+	    'make shell     Open a disposable Bash shell in the image' \
+	    'make sign      Build, sign and verify the archive locally' \
+	    'make verify    Verify the existing signed archive'
 
 image:
 	docker build --tag "$(IMAGE)" .
@@ -35,3 +37,9 @@ build: download
 	    -v "$(CURDIR)/keys/akeeller-archive-keyring.gpg:/workspace/keys/akeeller-archive-keyring.gpg:ro" \
 	    -v "$(CURDIR)/public:/workspace/public" \
 	    "$(IMAGE)" bash scripts/build.sh
+
+sign: build
+	bash scripts/sign.sh
+
+verify:
+	bash scripts/verify.sh
