@@ -1,0 +1,47 @@
+name: Build, sign and test APT archive
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - run: make build
+      - name: Test signing with a disposable key
+        run: make test-signing
+
+  sign-and-test:
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    environment: apt-signing
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      # Rebuild from the approved commit and pinned digests on this fresh runner.
+      - run: make build
+      - name: Ensure the runner has the signature verifier
+        run: |
+          if ! command -v gpgv >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends gpgv
+          fi
+      - name: Sign and verify the archive
+        env:
+          APT_GPG_PRIVATE_KEY: ${{ secrets.APT_GPG_PRIVATE_KEY }}
+        run: bash scripts/sign-ci.sh
+      - name: Verify the signed archive and test installation and removal
+        run: make test

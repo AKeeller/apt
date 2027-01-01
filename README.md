@@ -74,6 +74,29 @@ skip manual pages, so the test enables them for this installation. It then
 removes smarthealth and checks that its files disappeared. Docker removes
 each test container on exit. No host disk devices are required.
 
+## GitHub Actions
+
+[Build, sign and test APT archive](.github/workflows/archive.yml) runs on
+pull requests, pushes to `main` and manual dispatch. The first job builds
+an unsigned archive and runs `make test-signing` on a copy in an offline
+container with a disposable key. To reproduce it locally, run `make build`
+followed by `make test-signing`.
+
+Only pushes and manual runs on `main` proceed to the `apt-signing` environment.
+Restrict that environment to the `main` branch and require a reviewer.
+Before approving, check the exact commit, package origins and digests,
+workflow changes and any scripts that run on the signing runner.
+
+After approval, a fresh runner rebuilds from the same commit and pinned
+package hashes. Only the signing step receives the environment secret
+`APT_GPG_PRIVATE_KEY`. It must contain an ASCII-armored, passphrase-free
+export of the single subkey in `config/signing-subkey`. The importer
+rejects usable primary private keys and unexpected subkeys. It stops
+the temporary GPG agent and removes the isolated keyring on exit.
+
+The final step runs `make test` against the signed files. No archive is
+uploaded or deployed by this workflow.
+
 ## Archive keys
 
 The [public keyring](keys/akeeller-archive-keyring.gpg) contains two keys.
