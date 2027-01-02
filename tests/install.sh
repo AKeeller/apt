@@ -14,13 +14,25 @@ hook() {
   fi
 }
 
-install -Dm644 /archive/akeeller-archive-keyring.gpg /etc/apt/keyrings/akeeller.gpg
-cat >/etc/apt/sources.list.d/akeeller.sources <<'SOURCE'
+if [[ ${4:-} == production ]]; then
+  # Exit 42 distinguishes distribution mirror/bootstrap failures from APT archive failures.
+  apt-get -qq --error-on=any -o Acquire::Retries=2 update || exit 42
+  apt-get -yqq --no-install-recommends install ca-certificates diffutils || exit 42
+  dpkg -i /keyring.deb
+  key=/usr/share/keyrings/akeeller-archive-keyring.gpg
+  cmp "$key" /trusted.gpg
+  origin=https://apt.amoruso.dev/
+else
+  key=/etc/apt/keyrings/akeeller.gpg
+  install -Dm644 /archive/akeeller-archive-keyring.gpg "$key"
+  origin=file:/archive
+fi
+cat >/etc/apt/sources.list.d/akeeller.sources <<SOURCE
 Types: deb
-URIs: file:/archive
+URIs: $origin
 Suites: stable
 Components: main
-Signed-By: /etc/apt/keyrings/akeeller.gpg
+Signed-By: $key
 SOURCE
 
 apt-get -qq --error-on=any -o Acquire::Retries=2 update
@@ -30,7 +42,7 @@ test "$candidate" = "$expected"
 # Reject a same-version package from a distribution mirror or stale archive.
 uri=$(apt-get --print-uris download "$name")
 echo "$uri"
-[[ $uri == "'file:/archive/pool/"* ]]
+[[ $uri == "'${origin%/}/pool/"* ]]
 [[ $uri == *"SHA256:$digest"* ]]
 
 hook before
