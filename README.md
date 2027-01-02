@@ -171,8 +171,9 @@ commands target the production domain and require the live deployment.
 The builder renders the templates in `web/` with Python's standard library.
 It reads the validated package plan, Debian descriptions and public keyring.
 Set [config/featured-package](config/featured-package) to a package name
-from the manifests. The quick install block combines the setup steps with
-the install command for that package. An unknown name stops the build.
+from the manifests to display its card first. An unknown name stops the build.
+Each card defaults to **Repository already added**. Select **First install**
+to combine repository setup and package installation in one command.
 The displayed key digest detects download
 corruption. Check the fingerprint against an independently trusted copy
 when establishing trust.

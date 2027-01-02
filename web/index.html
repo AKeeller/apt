@@ -46,14 +46,13 @@
     </div>
   </div>
   <main class="wrap">
-    <section>
-      <h2>Quick install</h2>
-      <p>Add the repository and install <strong>$featured</strong> in one go. Regular APT upgrades keep the signing keys up to date. Requires curl, CA certificates and sudo.</p>
-      $quick
+    <section id="packages">
+      <h2>Available packages</h2>
+      $packages
     </section>
     <section id="setup">
       <h2>Step-by-step setup</h2>
-      <p>Prefer to run each command separately? Follow these steps once, then choose a package below.</p>
+      <p>Run these steps once, then <a href="#packages">choose a package</a> and select “Repository already added”.</p>
       <ol>
         <li>
           <h3>Install the archive keyring</h3>
@@ -71,10 +70,6 @@
           $update
         </li>
       </ol>
-    </section>
-    <section id="packages">
-      <h2>Available packages</h2>
-      $packages
     </section>
     <section id="security">
       <h2><svg aria-hidden="true"><use href="#aa-key"/></svg> Signing keys</h2>

@@ -34,30 +34,31 @@ def key_metadata(keyring):
     return metadata
 
 
-def package_cards(plan):
+def package_cards(plan, setup):
     template = Template((WEB / "package.html").read_text())
     packages = {}
     for line in plan.read_text().splitlines():
         name, repo, version, arch, _digest = line.split("\t")
         packages.setdefault((name, repo, version), []).append(arch)
 
+    featured = Path("config/featured-package").read_text().strip()
+    if featured not in {name for name, _, _ in packages}:
+        raise ValueError(f"Unknown package in config/featured-package: {featured!r}")
     cards = []
-    for (name, repo, version), arches in packages.items():
+    for (name, repo, version), arches in sorted(packages.items(), key=lambda item: item[0][0] != featured):
         deb = Path("build/downloads") / name / version / f"{name}_{version}_{arches[0]}.deb"
         summary = check_output(["dpkg-deb", "-f", deb, "Description"], text=True).splitlines()[0]
+        install = f"sudo apt install {name}"
         cards.append(template.substitute(
             name=escape(name), repository=f"https://github.com/{escape(repo)}",
             version=escape(version), description=escape(summary),
             architectures="".join(f"<span>{escape(a)}</span>" for a in arches),
-            install=block(f"install {name}", f"sudo apt install {name}")))
-    featured = Path("config/featured-package").read_text().strip()
-    if featured not in {name for name, _, _ in packages}:
-        raise ValueError(f"Unknown package in config/featured-package: {featured!r}")
-    return featured, "\n".join(cards)
+            quick=block(f"first install {name}", f"{setup} &&\n{install}"),
+            install=block(f"install {name}", install)))
+    return "\n".join(cards)
 
 
 def generate(archive, plan):
-    featured, cards = package_cards(plan)
     deb, = (archive / "pool/main/a/akeeller-archive-keyring").glob("akeeller-archive-keyring_*_all.deb")
     version = check_output(["dpkg-deb", "-f", deb, "Version"], text=True).strip()
     if not re.fullmatch(r"[0-9]+[.][0-9]+", version) or deb.name != f"akeeller-archive-keyring_{version}_all.deb":
@@ -76,10 +77,10 @@ def generate(archive, plan):
     source = "printf '%s\\n' " + " \\\n  ".join(f"'{field}'" for field in fields)
     source += f" |\n  sudo tee {SOURCE} >/dev/null"
     update = "sudo apt-get --error-on=any update"
-    quick = " &&\n".join([key, source, update, f"sudo apt install {featured}"])
+    cards = package_cards(plan, " &&\n".join([key, source, update]))
     page = Template((WEB / "index.html").read_text()).substitute(
-        featured=escape(featured), packages=cards, keyring_path=path, keyring_version=version,
-        quick=block("quick install", quick), key=block("install key", key),
+        packages=cards, keyring_path=path, keyring_version=version,
+        key=block("install key", key),
         source=block("add source", source), update=block("refresh packages", update),
         inspect=block("inspect key", f"gpg --show-keys --with-subkey-fingerprint {KEY_PATH}"),
         upgrade=block("upgrade packages", "sudo apt update && sudo apt upgrade"),

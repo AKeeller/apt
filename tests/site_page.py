@@ -15,9 +15,11 @@ class Page(HTMLParser):
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
         if tag == "article":
-            self.card = {"links": [], "arches": [], "labels": []}
+            self.card = {"links": [], "arches": [], "labels": [], "selected": []}
             self.cards.append(self.card)
         if self.card is not None:
+            if tag == "input" and "checked" in attrs:
+                self.card["selected"].append(attrs["value"])
             if tag == "a":
                 self.card["links"].append(attrs["href"])
             if tag in ("h3", "span") or (tag == "a" and attrs.get("class") == "version"):

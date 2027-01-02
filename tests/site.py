@@ -44,13 +44,14 @@ for card in page.cards:
     assert card["version"] == version, name
     assert sorted(card["links"]) == sorted([repo, f"{repo}/releases/tag/{version}"]), name
     assert sorted(card["arches"]) == sorted(package["architectures"]), name
-    assert card["labels"] == [f"install {name}"], name
+    assert card["labels"] == [f"first install {name}", f"install {name}"], name
+    assert card["selected"] == ["added"], name
+    steps = ["install key", "add source", "refresh packages", f"install {name}"]
+    assert blocks[f"first install {name}"] == " &&\n".join(blocks[label] for label in steps)
     assert blocks[f"install {name}"] == f"sudo apt install {name}", name
 
 featured = Path("/source/config/featured-package").read_text().strip()
-assert featured in manifests, featured
-steps = ["install key", "add source", "refresh packages", f"install {featured}"]
-assert blocks["quick install"] == " &&\n".join(blocks[label] for label in steps)
+assert page.cards[0]["name"] == featured
 for label, text in blocks.items():
     if not label.endswith(" fingerprint"):
         subprocess.run(["bash", "-n"], input=text, text=True, check=True)

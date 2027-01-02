@@ -74,8 +74,8 @@ before accepting it. If a previously pinned release changes, investigate the
 replacement before changing any digest.
 
 Add the package to the [README installation table](README.md#installation).
-The website generates a card for every manifest. To change the quick install
-selection, put the exact package name on one line in
+The website generates a card for every manifest. To change which package
+appears first, put the exact package name on one line in
 [config/featured-package](config/featured-package). Otherwise leave it alone.
 
 ## Update a package

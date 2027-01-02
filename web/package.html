@@ -1,9 +1,30 @@
 <article>
-  <div class="row">
-    <h3>$name</h3>
-    <a class="version" href="$repository/releases/tag/v$version">v$version</a>
-    <div class="architectures row" aria-label="Architectures">$architectures</div>
+  <div class="package-info">
+    <div class="row">
+      <h3>$name</h3>
+      <a class="version" href="$repository/releases/tag/v$version">v$version</a>
+    </div>
+    <p>$description</p>
+    <div class="row metadata">
+      <div class="architectures row" aria-label="Architectures">$architectures</div>
+      <a href="$repository">Source ↗</a>
+    </div>
   </div>
-  <p>$description <a href="$repository">Source ↗</a></p>
-  $install
+  <details class="install">
+    <summary aria-label="Install $name">
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m4 5 7 7-7 7m9 0h7"/></svg>
+      Install
+    </summary>
+    <div class="instructions">
+      <div class="methods row" role="radiogroup" aria-label="Installation method for $name">
+        <label><input type="radio" name="method-$name" value="first" autocomplete="off">First install</label>
+        <label><input type="radio" name="method-$name" value="added" autocomplete="off" checked>Repository already added</label>
+      </div>
+      <div class="first">
+        <p>Add the repository and install $name. Requires curl, CA certificates and sudo.</p>
+        $quick
+      </div>
+      <div class="added">$install</div>
+    </div>
+  </details>
 </article>
