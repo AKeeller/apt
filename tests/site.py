@@ -4,6 +4,10 @@ from html.parser import HTMLParser
 from pathlib import Path
 import json
 import subprocess
+import sys
+
+sys.path.insert(0, "/source/scripts")
+from key_expiry import read_keys
 
 
 class Page(HTMLParser):
@@ -55,11 +59,18 @@ class Page(HTMLParser):
 
 root = Path("/source/public")
 page = Page()
-page.feed((root / "index.html").read_text())
+html = (root / "index.html").read_text()
+page.feed(html)
 for url in page.local_urls:
     assert (root / url.lstrip("/")).exists(), url
 
 blocks = page.blocks
+signer = Path("/source/config/signing-subkey").read_text().strip()
+primary, active = read_keys(root / "akeeller-archive-keyring.gpg", signer)
+for label, key in [("primary", primary), ("signing", active)]:
+    assert blocks[label + " fingerprint"].replace(" ", "") == key.fingerprint
+    assert f"{key.algorithm} · Expires {key.expires:%d %b %Y}" in html
+assert "--with-subkey-fingerprint /usr/share/keyrings/akeeller-archive-keyring.gpg" in blocks["inspect key"]
 deb, = root.glob("pool/main/a/akeeller-archive-keyring/*.deb")
 install = blocks["install key"]
 assert sha256(deb.read_bytes()).hexdigest() in install
@@ -89,6 +100,6 @@ assert featured in manifests, featured
 steps = ["install key", "add source", "refresh packages", f"install {featured}"]
 assert blocks["quick install"] == " &&\n".join(blocks[label] for label in steps)
 for label, text in blocks.items():
-    if label != "primary fingerprint":
+    if not label.endswith(" fingerprint"):
         subprocess.run(["bash", "-n"], input=text, text=True, check=True)
-print(f"Verified root URLs, key digest and installation commands for {len(page.cards)} package(s)")
+print(f"Verified root URLs, fingerprints, package digest and installation commands for {len(page.cards)} package(s)")

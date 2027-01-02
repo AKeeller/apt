@@ -35,6 +35,14 @@ class ExpiryTests(unittest.TestCase):
         self.assertEqual(active.expires.timestamp(), 1900000000)
         self.assertEqual(parse_keys(LISTING, "C" * 40)[1].expires.timestamp(), 500)
 
+    def test_display_algorithm_follows_selected_subkey(self):
+        listing = LISTING.replace("4096:1:789", "255:22:789")
+        primary, active = parse_keys(listing, SIGNER)
+        self.assertEqual(primary.algorithm, "RSA 4096")
+        self.assertEqual(active.algorithm, "EdDSA 255")
+        unknown = listing.replace("255:22:789", "255:99:789")
+        self.assertEqual(parse_keys(unknown, SIGNER)[1].algorithm, "OpenPGP")
+
     def test_invalid_keyring(self):
         for listing in ("", LISTING * 2, LISTING.replace(SIGNER, "D" * 40),
                         LISTING.replace("1900000000", ""), LISTING.replace("sub:-", "sub:r"),

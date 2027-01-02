@@ -14,6 +14,7 @@ class Key:
     role: str
     fingerprint: str
     expires: datetime
+    algorithm: str = "OpenPGP"
 
     def threshold(self, now):
         if now >= self.expires:
@@ -44,20 +45,29 @@ def parse_keys(listing, signer):
             raise ValueError("Configured subkey cannot sign")
         if not row[6].isdigit() or int(row[6]) == 0:
             raise ValueError(f"Missing expiration for {role}")
-        keys[role] = Key(role, fingerprint[9], datetime.fromtimestamp(int(row[6]), timezone.utc))
+        # GnuPG colon output identifies the public-key algorithm and size.
+        algorithm = {"1": "RSA", "3": "RSA", "17": "DSA", "19": "ECDSA",
+                     "22": "EdDSA", "27": "Ed25519", "28": "Ed448"}.get(row[3])
+        # A new algorithm must not interrupt expiration notifications.
+        label = f"{algorithm} {row[2]}" if algorithm and row[2].isdigit() else "OpenPGP"
+        keys[role] = Key(role, fingerprint[9], datetime.fromtimestamp(int(row[6]), timezone.utc),
+                         label)
     if len(keys) != 2:
         raise ValueError("Expected one primary key and the configured signing subkey")
     return list(keys.values())
 
 
-def archive_keys():
-    signer = Path("config/signing-subkey").read_text().strip()
+def read_keys(keyring, signer):
     with TemporaryDirectory() as home:
         listing = subprocess.check_output([
             "gpg", "--no-options", "--batch", "--homedir", home, "--with-colons",
-            "--show-keys", "keys/akeeller-archive-keyring.gpg",
+            "--show-keys", keyring,
         ], text=True)
     return parse_keys(listing, signer)
+
+
+def archive_keys():
+    return read_keys("keys/akeeller-archive-keyring.gpg", Path("config/signing-subkey").read_text().strip())
 
 
 def check(keys, now):

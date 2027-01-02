@@ -1,14 +1,14 @@
 """Render the static website alongside an already verified APT archive."""
-from datetime import datetime, timezone
 from hashlib import sha256
 from html import escape
 from pathlib import Path
 from shutil import copyfile
 from string import Template
 from subprocess import check_output
-from tempfile import TemporaryDirectory
 import re
 import sys
+
+from key_expiry import read_keys
 
 WEB = Path("web")
 ORIGIN = "https://apt.amoruso.dev"
@@ -23,19 +23,15 @@ def block(label, text, style=""):
 
 
 def key_metadata(keyring):
-    with TemporaryDirectory() as home:
-        data = check_output(["gpg", "--no-options", "--batch", "--homedir", home,
-                             "--with-colons", "--show-keys", keyring], text=True)
-    records = [line.split(":") for line in data.splitlines()]
-    primary = next(row for row in records if row[0] == "pub")
-    fingerprint = next(row[9] for row in records if row[0] == "fpr")
-    expiry = datetime.fromtimestamp(int(primary[6]), timezone.utc)
-    return {
-        "fingerprint": block("primary fingerprint", " ".join(
-            fingerprint[i:i+4] for i in range(0, len(fingerprint), 4)), " fingerprint"),
-        "key_type": f"RSA {primary[2]}" if primary[3] == "1" else "OpenPGP",
-        "expiry": expiry.strftime("%d %b %Y"),
-    }
+    signer = Path("config/signing-subkey").read_text().strip()
+    metadata = {}
+    for key in read_keys(keyring, signer):
+        prefix = "primary" if key.role == "primary key" else "signing"
+        groups = " ".join(key.fingerprint[i:i+4] for i in range(0, len(key.fingerprint), 4))
+        metadata[prefix + "_fingerprint"] = block(f"{prefix} fingerprint", groups, " fingerprint")
+        metadata[prefix + "_type"] = escape(key.algorithm)
+        metadata[prefix + "_expiry"] = key.expires.strftime("%d %b %Y")
+    return metadata
 
 
 def package_cards(plan):
@@ -85,7 +81,7 @@ def generate(archive, plan):
         featured=escape(featured), packages=cards, keyring_path=path, keyring_version=version,
         quick=block("quick install", quick), key=block("install key", key),
         source=block("add source", source), update=block("refresh packages", update),
-        inspect=block("inspect key", f"gpg --show-keys --with-fingerprint {KEY}"),
+        inspect=block("inspect key", f"gpg --show-keys --with-subkey-fingerprint {KEY_PATH}"),
         upgrade=block("upgrade packages", "sudo apt update && sudo apt upgrade"),
         remove=block("remove repository", f"sudo rm -f {SOURCE} &&\nsudo apt remove akeeller-archive-keyring &&\nsudo apt update"),
         **key_metadata(archive / KEY))

@@ -78,23 +78,40 @@
       $packages
     </section>
     <section id="security">
-      <h2><svg aria-hidden="true"><use href="#aa-key"/></svg> Signing key</h2>
-      <p>Primary fingerprint · $key_type · Expires $expiry</p>
-      $fingerprint
+      <h2><svg aria-hidden="true"><use href="#aa-key"/></svg> Signing keys</h2>
+      <p>The primary key certifies the signing subkey. APT uses the subkey to verify repository metadata.</p>
+      <div class="key-info row">
+        <h3>Primary key</h3>
+        <span>$primary_type · Expires $primary_expiry</span>
+      </div>
+      $primary_fingerprint
+      <div class="key-info row">
+        <h3>Signing subkey</h3>
+        <span>$signing_type · Expires $signing_expiry</span>
+      </div>
+      $signing_fingerprint
       <div class="links row">
         <a href="$keyring_path" download>Keyring $keyring_version (.deb) ↓</a>
         <a href="/akeeller-archive-keyring.gpg" download>Download public keyring ↓</a>
         <a href="https://github.com/AKeeller/apt#archive-keys">Compare on GitHub ↗</a>
       </div>
       <details>
-        <summary>How do I verify the key?</summary>
-        <p>After downloading the key, run this in the download directory. Compare the first fingerprint with the one in the GitHub repository.</p>
+        <summary>How do I verify the signing keys?</summary>
+        <p>After setup, use GnuPG to inspect the installed keyring. Compare the primary and active signing fingerprints with the <a href="https://github.com/AKeeller/apt#archive-keys">fingerprints on GitHub</a>. During a rotation you may see additional subkeys.</p>
         $inspect
       </details>
       <details>
+        <summary>How are signing keys updated?</summary>
+        <p>The <code>akeeller-archive-keyring</code> package delivers new public keys through regular APT upgrades. Upgrade regularly so your system receives replacement keys before the current signer expires.</p>
+      </details>
+      <details>
         <summary>How do I update installed packages?</summary>
-        <p>APT includes these packages in your regular system updates.</p>
+        <p>These commands refresh the package lists and upgrade packages from all configured repositories, including the archive keyring.</p>
         $upgrade
+      </details>
+      <details>
+        <summary>How do I recover from an expired signing key?</summary>
+        <p>Check your system clock first. If APT reports an expired key for apt.amoruso.dev, <a href="#setup">repeat step 1</a> to install the latest keyring, then run step 3 to refresh the package list. If verification still fails, <a href="https://github.com/AKeeller/apt/issues">check for reported issues</a> and leave signature checks enabled.</p>
       </details>
       <details>
         <summary>How do I remove the repository?</summary>
