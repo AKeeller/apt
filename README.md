@@ -81,6 +81,23 @@ Run these commands from the repository root with Docker running. Public
 release discovery requires no GitHub CLI or token. Adding or updating a
 package writes a local manifest and prints a diff for review.
 
+### Build the archive keyring package
+
+Run `make build-keyring` to produce the standalone
+`build/keyring/akeeller-archive-keyring_<version>_all.deb` in Docker.
+The build uses only the committed public keyring and checks that exporting
+the configured signer's public certificate reproduces the input exactly.
+It leaves the archive and website untouched.
+
+The package installs `/usr/share/keyrings/akeeller-archive-keyring.gpg`.
+It leaves APT sources unchanged. A source must reference this path in
+`Signed-By` to use the package-managed keyring.
+
+Before releasing a change to the keyring or its packaging, increase
+`Version` in [keyring/control](keyring/control). Use the year followed by a
+sequence number, starting at `2027.1`. Never reuse a published version
+for different contents. Keep generated packages out of Git.
+
 ### Daily release checks
 
 [Check for APT package updates](.github/workflows/check-updates.yml) runs

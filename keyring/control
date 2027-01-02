@@ -1,0 +1,11 @@
+Package: akeeller-archive-keyring
+Version: 2027.1
+Architecture: all
+Section: admin
+Priority: optional
+Maintainer: Alberto Amoruso <alberto@amoruso.dev>
+Homepage: https://apt.amoruso.dev/
+Description: OpenPGP keys for the AKeeller APT repository
+ APT uses this public keyring to verify release metadata from
+ apt.amoruso.dev when the repository's Signed-By field points to
+ /usr/share/keyrings/akeeller-archive-keyring.gpg.

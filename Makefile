@@ -9,7 +9,7 @@ BUILDER = docker run --rm --user "$$(id -u):$$(id -g)" \
 RUN = $(BUILDER) \
     -v "$(CURDIR)/packages:/workspace/packages:ro"
 
-.PHONY: check-updates add-package update-package test-packages help image shell download build sign verify test test-signing serve
+.PHONY: build-keyring check-updates add-package update-package test-packages help image shell download build sign verify test test-signing serve
 
 help:
 	@printf '%s\n' \
@@ -18,6 +18,7 @@ help:
 	    'make check-updates  List newer stable releases without changing manifests' \
 	    'make test-packages  Test manifest management offline' \
 	    'make help      Show available commands' \
+	    'make build-keyring  Build the standalone archive keyring package' \
 	    'make build     Generate the unsigned local APT archive' \
 	    'make download  Fetch and verify the pinned Debian packages' \
 	    'make image     Build the Debian repository tools image' \
@@ -51,6 +52,14 @@ download: image
 	$(RUN) \
 	    -v "$(CURDIR)/build/downloads:/workspace/build/downloads" \
 	    "$(IMAGE)" bash scripts/download.sh
+
+build-keyring: image
+	mkdir -p build/keyring
+	$(BUILDER) --network none \
+	    -v "$(CURDIR)/keyring:/workspace/keyring:ro" \
+	    -v "$(CURDIR)/keys/akeeller-archive-keyring.gpg:/workspace/keys/akeeller-archive-keyring.gpg:ro" \
+	    -v "$(CURDIR)/build/keyring:/workspace/build/keyring" \
+	    "$(IMAGE)" bash scripts/build-keyring.sh
 
 build: download
 	mkdir -p public
