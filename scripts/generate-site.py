@@ -7,12 +7,13 @@ from shutil import copyfile
 from string import Template
 from subprocess import check_output
 from tempfile import TemporaryDirectory
+import re
 import sys
 
 WEB = Path("web")
 ORIGIN = "https://apt.amoruso.dev"
 KEY = "akeeller-archive-keyring.gpg"
-KEY_PATH = "/etc/apt/keyrings/akeeller.gpg"
+KEY_PATH = f"/usr/share/keyrings/{KEY}"
 SOURCE = "/etc/apt/sources.list.d/akeeller.sources"
 
 
@@ -61,25 +62,32 @@ def package_cards(plan):
 
 def generate(archive, plan):
     featured, cards = package_cards(plan)
-    digest = sha256((archive / KEY).read_bytes()).hexdigest()
-    key = f'''key=$(mktemp) &&
-curl -fsSL {ORIGIN}/{KEY} -o "$key" &&
-echo "{digest}  $key" | sha256sum -c - &&
-sudo install -Dm644 "$key" {KEY_PATH} &&
-rm -f "$key"'''
+    deb, = (archive / "pool/main/a/akeeller-archive-keyring").glob("akeeller-archive-keyring_*_all.deb")
+    version = check_output(["dpkg-deb", "-f", deb, "Version"], text=True).strip()
+    if not re.fullmatch(r"[0-9]+[.][0-9]+", version) or deb.name != f"akeeller-archive-keyring_{version}_all.deb":
+        raise ValueError(f"Unexpected keyring package: {deb.name}")
+    path = "/" + deb.relative_to(archive).as_posix()
+    digest = sha256(deb.read_bytes()).hexdigest()
+    key = f"""(
+  keyring=$(mktemp --suffix=.deb) || exit 1
+  trap 'rm -f -- "$keyring"' EXIT
+  curl -fsSL --proto '=https' {ORIGIN}{path} -o "$keyring" &&
+  echo "{digest}  $keyring" | sha256sum -c - &&
+  sudo dpkg --refuse-downgrade -i "$keyring"
+)"""
     fields = ["Types: deb", f"URIs: {ORIGIN}/", "Suites: stable",
               "Components: main", f"Signed-By: {KEY_PATH}"]
     source = "printf '%s\\n' " + " \\\n  ".join(f"'{field}'" for field in fields)
     source += f" |\n  sudo tee {SOURCE} >/dev/null"
-    update = "sudo apt update"
+    update = "sudo apt-get --error-on=any update"
     quick = " &&\n".join([key, source, update, f"sudo apt install {featured}"])
     page = Template((WEB / "index.html").read_text()).substitute(
-        featured=escape(featured), packages=cards,
+        featured=escape(featured), packages=cards, keyring_path=path, keyring_version=version,
         quick=block("quick install", quick), key=block("install key", key),
         source=block("add source", source), update=block("refresh packages", update),
         inspect=block("inspect key", f"gpg --show-keys --with-fingerprint {KEY}"),
         upgrade=block("upgrade packages", "sudo apt update && sudo apt upgrade"),
-        remove=block("remove repository", f"sudo rm -f {SOURCE} {KEY_PATH} &&\nsudo apt update"),
+        remove=block("remove repository", f"sudo rm -f {SOURCE} &&\nsudo apt remove akeeller-archive-keyring &&\nsudo apt update"),
         **key_metadata(archive / KEY))
     for filename in ("style.css", "script.js", "favicon.svg"):
         copyfile(WEB / filename, archive / filename)

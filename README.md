@@ -9,7 +9,7 @@ archive alongside the installation website.
 
 On Debian and Debian-based distributions, follow the
 [one-time setup instructions](https://apt.amoruso.dev/#setup) to install
-the public keyring and configure the `stable` source. The setup commands
+`akeeller-archive-keyring` and configure the `stable` source. The setup commands
 require curl, CA certificates and sudo. Then install a package with APT.
 
 ```sh
@@ -17,7 +17,10 @@ sudo apt update
 sudo apt install smarthealth
 ```
 
-Installed packages receive updates through normal APT upgrades.
+The first step checks the downloaded Debian package against the SHA-256
+digest on the installation page. The source uses its package-managed keyring
+under `/usr/share/keyrings/`. Regular APT upgrades update both applications
+and the archive keyring.
 See the [live package list](https://apt.amoruso.dev/#packages) for current
 versions and architectures.
 

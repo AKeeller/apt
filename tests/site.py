@@ -60,11 +60,16 @@ for url in page.local_urls:
     assert (root / url.lstrip("/")).exists(), url
 
 blocks = page.blocks
-key = root / "akeeller-archive-keyring.gpg"
-assert sha256(key.read_bytes()).hexdigest() in blocks["install key"]
-assert "https://apt.amoruso.dev/" + key.name in blocks["install key"]
+deb, = root.glob("pool/main/a/akeeller-archive-keyring/*.deb")
+install = blocks["install key"]
+assert sha256(deb.read_bytes()).hexdigest() in install
+assert "https://apt.amoruso.dev/" + str(deb.relative_to(root)) in install
+assert "/" + str(deb.relative_to(root)) in page.local_urls
+assert install.index("sha256sum -c -") < install.index("sudo dpkg --refuse-downgrade -i")
 assert "URIs: https://apt.amoruso.dev/" in blocks["add source"]
-assert "Signed-By: /etc/apt/keyrings/akeeller.gpg" in blocks["add source"]
+assert "Signed-By: /usr/share/keyrings/akeeller-archive-keyring.gpg" in blocks["add source"]
+assert "sudo apt remove akeeller-archive-keyring" in blocks["remove repository"]
+assert "/usr/share/keyrings" not in blocks["remove repository"]
 
 manifests = {p.stem: json.loads(p.read_text()) for p in Path("/source/packages").glob("*.json")}
 assert sorted(card["name"] for card in page.cards) == sorted(manifests), page.cards

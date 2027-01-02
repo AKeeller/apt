@@ -49,7 +49,7 @@
   <main class="wrap">
     <section>
       <h2>Quick install</h2>
-      <p>Add the repository and install <strong>$featured</strong> in one go. Requires curl, CA certificates and sudo.</p>
+      <p>Add the repository and install <strong>$featured</strong> in one go. Regular APT upgrades keep the signing keys up to date. Requires curl, CA certificates and sudo.</p>
       $quick
     </section>
     <section id="setup">
@@ -57,17 +57,18 @@
       <p>Prefer to run each command separately? Follow these steps once, then choose a package below.</p>
       <ol>
         <li>
-          <h3>Install the signing key</h3>
-          <p>Check the download against its SHA-256 digest before installing it. <a href="#security">View fingerprint ↓</a></p>
+          <h3>Install the archive keyring</h3>
+          <p>Download the keyring package and check its SHA-256 digest before installation. <a href="#security">View signing keys ↓</a></p>
           $key
         </li>
         <li>
           <h3>Add the repository</h3>
-          <p>Configure the stable channel and specify its signing key.</p>
+          <p>Use the stable channel and restrict this source to the AKeeller keyring.</p>
           $source
         </li>
         <li>
           <h3>Refresh the package list</h3>
+          <p>Verify the signed repository metadata and fetch the latest package list.</p>
           $update
         </li>
       </ol>
@@ -81,7 +82,8 @@
       <p>Primary fingerprint · $key_type · Expires $expiry</p>
       $fingerprint
       <div class="links row">
-        <a href="/akeeller-archive-keyring.gpg" download>Download public key ↓</a>
+        <a href="$keyring_path" download>Keyring $keyring_version (.deb) ↓</a>
+        <a href="/akeeller-archive-keyring.gpg" download>Download public keyring ↓</a>
         <a href="https://github.com/AKeeller/apt#archive-keys">Compare on GitHub ↗</a>
       </div>
       <details>
@@ -96,7 +98,7 @@
       </details>
       <details>
         <summary>How do I remove the repository?</summary>
-        <p>This removes the source and key. Installed packages remain on your system and will stop receiving updates from this repository.</p>
+        <p>This removes the source and the keyring package. Installed packages remain on your system and will stop receiving updates from this repository.</p>
         $remove
       </details>
     </section>
