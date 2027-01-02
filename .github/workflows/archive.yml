@@ -19,6 +19,8 @@ jobs:
           persist-credentials: false
       - name: Test package management offline
         run: make test-packages
+      - name: Test the keyring package and Debian signing key rotation
+        run: make test-keyring test-keyring-lifecycle
       - run: make build
       - name: Test signing with a disposable key
         run: make test-signing

@@ -211,16 +211,22 @@ job in this order.
 
 ```sh
 make test-packages
+make test-keyring test-keyring-lifecycle
 make build
 make test-signing
 ```
 
 - `make test-packages` runs offline tests for package management, discovery,
   verification and simulated GitHub PR operations.
+- `make test-keyring` verifies reproducible builds and the public payload.
+- `make test-keyring-lifecycle` exercises the generated setup commands on
+  Debian 12 and 13 with a small test package. The containers use local
+  mirrors and disposable signing keys. Docker may need to pull the images.
+  Expect APT to reject the unknown signer and expired key before recovery.
 - `make build` downloads or verifies cached assets and replaces the local
   archive in `public/`. **It removes previous local archive signatures.**
 - `make test-signing` checks the package cards, links and quick install
-  commands, then tests signing on a copy with a disposable key.
+  commands, then rebuilds and signs the archive with a disposable key.
 
 For a visual check, run `make serve` with Python 3 installed on the host.
 Open [the preview](http://127.0.0.1:8080/) and stop it with Ctrl+C. The

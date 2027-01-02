@@ -224,7 +224,8 @@ the executable, manual page, shell completions and file removal.
 
 [Build, sign, test and deploy APT archive](.github/workflows/archive.yml) runs on
 pull requests, pushes to `main` and manual dispatch. The first job runs
-`make test-packages`, `make build` and `make test-signing` in order. The
+the package and keyring tests, including `make test-keyring-lifecycle`
+on Debian 12 and 13, before `make build` and `make test-signing`. The
 signing test rebuilds offline from the verified downloads with a disposable
 signer and matching keyring package. Follow the
 [local test instructions](CONTRIBUTING.md#test-a-change) to reproduce it.
