@@ -30,6 +30,13 @@ class PackageTests(unittest.TestCase):
         self.enterContext(patch.object(packages, "fetch", side_effect=self.fetch))
         self.enterContext(redirect_stdout(io.StringIO()))
 
+    def test_upstream_cannot_replace_the_archive_keyring(self):
+        name = "akeeller-archive-keyring"
+        manifest = dict(name=name, repository=self.repo, version="1.2.3",
+                        architectures={"arm64": "a" * 64})
+        with self.assertRaises(ValueError):
+            packages.validate(manifest, name)
+
     def build(self, architecture="arm64"):
         control = self.root / "pkg/DEBIAN/control"
         control.parent.mkdir(parents=True)

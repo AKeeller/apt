@@ -3,10 +3,10 @@
 set -euo pipefail
 python3 /source/tests/site.py
 cd "$(mktemp -d)"
-cp -R /source/scripts /source/public .
-mkdir keys config
+cp -R /source/scripts /source/config .
+ln -s /source/{build,keyring,packages,web} .
+mkdir keys public
 suite=public/dists/stable
-rm -f "$suite/InRelease" "$suite/Release.gpg"
 
 export GNUPGHOME="$PWD/fixture"
 mkdir -m 700 "$GNUPGHOME"
@@ -15,7 +15,8 @@ primary=$(gpg --with-colons --list-keys | awk -F: '$1=="fpr" {print $10}')
 gpg --batch --passphrase '' --quick-add-key "$primary" ed25519 sign 1d
 gpg --with-colons --list-keys | awk -F: '$1=="fpr" {print $10}' | tail -1 > config/signing-subkey
 gpg --export "$primary" > keys/akeeller-archive-keyring.gpg
-cp keys/akeeller-archive-keyring.gpg public/
+# The disposable key must be inside the .deb as well as at the archive root.
+bash scripts/build.sh
 
 export TMPDIR="$PWD/temp"
 mkdir "$TMPDIR"

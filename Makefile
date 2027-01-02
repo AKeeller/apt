@@ -70,9 +70,9 @@ build-keyring: image
 
 build: download
 	mkdir -p public
-	$(RUN) --network none \
+	$(KEYRING_BUILDER) \
+	    -v "$(CURDIR)/packages:/workspace/packages:ro" \
 	    -v "$(CURDIR)/build/downloads:/workspace/build/downloads:ro" \
-	    -v "$(CURDIR)/keys/akeeller-archive-keyring.gpg:/workspace/keys/akeeller-archive-keyring.gpg:ro" \
 	    -v "$(CURDIR)/web:/workspace/web:ro" \
 	    -v "$(CURDIR)/public:/workspace/public" \
 	    "$(IMAGE)" bash scripts/build.sh
@@ -87,11 +87,14 @@ test: verify image
 	@plan=$$($(RUN) --network none "$(IMAGE)" bash scripts/plan.sh) && \
 	    printf '%s\n' "$$plan" | bash tests/matrix.sh $(TEST_IMAGES)
 
-# Exercise the CI signer on a copy of the current archive, without real secrets.
+# Rebuild offline with a disposable signer and matching keyring package.
 test-signing: image
 	docker run --rm --network none \
 	    -v "$(CURDIR)/packages:/source/packages:ro" \
-	    -v "$(CURDIR)/config/featured-package:/source/config/featured-package:ro" \
+	    -v "$(CURDIR)/config:/source/config:ro" \
+	    -v "$(CURDIR)/keyring:/source/keyring:ro" \
+	    -v "$(CURDIR)/web:/source/web:ro" \
+	    -v "$(CURDIR)/build/downloads:/source/build/downloads:ro" \
 	    -v "$(CURDIR)/scripts:/source/scripts:ro" \
 	    -v "$(CURDIR)/tests:/source/tests:ro" \
 	    -v "$(CURDIR)/public:/source/public:ro" \

@@ -141,8 +141,11 @@ before updating a pinned digest.
 ### Build the local archive
 
 Run `make build` with Docker running. It runs `make download` first, then
-imports only the pinned packages into a fresh `reprepro` database in an
-offline container. Old versions in the download cache are ignored.
+builds the keyring from source and imports it alongside the pinned packages
+into a fresh `reprepro` database in an offline container. The keyring has
+no upstream manifest. Each architecture index must reference the same
+`Architecture: all` package in `pool/main/a/akeeller-archive-keyring/`.
+Standalone builds and old versions in the download cache are ignored.
 
 The build checks the database, package pool and SHA-256 checksums before
 replacing the generated files in `public/`:
@@ -219,7 +222,8 @@ the executable, manual page, shell completions and file removal.
 [Build, sign, test and deploy APT archive](.github/workflows/archive.yml) runs on
 pull requests, pushes to `main` and manual dispatch. The first job runs
 `make test-packages`, `make build` and `make test-signing` in order. The
-signing test uses a disposable key on a copy of the archive. Follow the
+signing test rebuilds offline from the verified downloads with a disposable
+signer and matching keyring package. Follow the
 [local test instructions](CONTRIBUTING.md#test-a-change) to reproduce it.
 
 Only pushes and manual runs on `main` proceed to the `apt-signing` environment.

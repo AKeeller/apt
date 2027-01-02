@@ -23,5 +23,6 @@ cmp "keys/$name.gpg" "$key"
 
 # Cap all package timestamps at 2027-01-01 UTC for repeatable builds.
 export SOURCE_DATE_EPOCH=1798761600
-mkdir -p build/keyring
-dpkg-deb --root-owner-group --build "$root" build/keyring/
+output=${1:-build/keyring}
+mkdir -p "$output"
+dpkg-deb --root-owner-group --build "$root" "$output"
