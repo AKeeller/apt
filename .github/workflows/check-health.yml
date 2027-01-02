@@ -1,0 +1,97 @@
+name: Check production APT health
+
+on:
+  schedule:
+    - cron: '23 0 * * 1-6' # Monday through Saturday, UTC
+    - cron: '23 0 * * 0'   # Sunday includes real installations.
+  workflow_dispatch:
+    inputs:
+      depth:
+        description: Check depth (full includes installation and removal)
+        type: choice
+        options: [archive, full]
+        default: archive
+        required: true
+  # Validate monitoring changes against the serving revision before publication.
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/check-health.yml
+      - scripts/health*.py
+      - scripts/pages_revision.py
+
+permissions: {}
+concurrency:
+  group: apt-production-health
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    if: github.repository == 'AKeeller/apt' && github.ref == 'refs/heads/main'
+    runs-on: ${{ (inputs.depth == 'full' || github.event.schedule == '23 0 * * 0') && 'ubuntu-latest' || 'ubuntu-slim' }}
+    timeout-minutes: ${{ (inputs.depth == 'full' || github.event.schedule == '23 0 * * 0') && 45 || 14 }}
+    permissions:
+      contents: read
+      deployments: read
+    outputs:
+      checks: ${{ steps.health.outputs.checks }}
+      stable: ${{ steps.after.outputs.revision != '' && steps.health.outputs.checks != '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Identify the active Pages deployment
+        id: before
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 -B scripts/pages_revision.py
+      - name: Check out the published revision separately
+        if: steps.before.outputs.revision != ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ steps.before.outputs.revision }}
+          path: deployed
+          persist-credentials: false
+      - name: Verify the HTTPS archive and website
+        if: steps.before.outputs.revision != ''
+        id: health
+        continue-on-error: true
+        env:
+          FULL: ${{ inputs.depth == 'full' || github.event.schedule == '23 0 * * 0' }}
+        run: |
+          args=(--reference deployed)
+          if [[ "$FULL" == true ]]; then args+=(--full); fi
+          python3 -B scripts/health.py "${args[@]}"
+        shell: bash
+      - name: Check for deployment changes during verification
+        id: after
+        if: steps.before.outputs.revision != ''
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          REVISION: ${{ steps.before.outputs.revision }}
+        run: python3 -B scripts/pages_revision.py "$REVISION"
+      - name: Fail on confirmed errors
+        if: steps.after.outputs.revision != '' && steps.health.outcome == 'failure'
+        run: exit 1
+
+  incidents:
+    needs: verify
+    if: >-
+      ${{ !cancelled() && github.event_name != 'push' &&
+          github.repository == 'AKeeller/apt' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Report incidents and verified recoveries
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          CHECKS: ${{ needs.verify.outputs.checks }}
+          STABLE: ${{ needs.verify.outputs.stable }}
+          OUTCOME: ${{ needs.verify.result }}
+        run: python3 -B scripts/health_issues.py

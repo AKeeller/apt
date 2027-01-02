@@ -284,3 +284,27 @@ See [the smarthealth test](tests/packages/smarthealth.sh) for an example.
    run `sudo apt update` and inspect `apt-cache policy mytool`. Confirm the
    candidate version and `https://apt.amoruso.dev` origin before installing.
    For a removal, verify that the retired package has no entry from this origin.
+
+## Verify production locally
+
+Use a clean checkout of the active deployment as the reference. From the
+checkout containing the monitor, run the following with Git, Python 3,
+Bash, curl, jq, GnuPG, gpgv and dpkg installed. The full check also needs
+Docker. These commands do not update issues or deploy files.
+
+```bash
+python3 -B scripts/pages_revision.py
+```
+
+Compare the displayed commit with `git rev-parse HEAD`. If they match, run
+`python3 -B scripts/health.py` from the clean checkout. Add `--full` for
+the installation matrix. If the deployed revision differs, pass
+`--reference /path/to/clean/deployed/checkout` to either command instead.
+Wait for a stable deployment if no revision was returned.
+
+Check the first failed stage in the logs. If mirror setup or Docker image
+retrieval failed, confirm the distribution service is healthy before
+investigating the archive. For a signature or checksum mismatch, preserve
+the run and deployment IDs, compare the pinned public key and manifest
+hashes, and pause signing approvals until the discrepancy is explained.
+Never work around an integrity failure by disabling signature checks.

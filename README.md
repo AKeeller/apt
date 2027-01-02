@@ -5,6 +5,8 @@ maintained by Alberto Amoruso (AKeeller). This project verifies Debian
 packages from upstream GitHub releases and publishes them in a signed APT
 archive alongside the installation website.
 
+[![Production health](https://github.com/AKeeller/apt/actions/workflows/check-health.yml/badge.svg?branch=main)](https://github.com/AKeeller/apt/actions/workflows/check-health.yml)
+
 ## Installation
 
 On Debian and Debian-based distributions, follow the
@@ -116,6 +118,44 @@ allow the PR checks to run and merge after they pass. Approve `apt-signing`
 separately to publish the tested archive. See the contributor guide for
 [workflow permissions](CONTRIBUTING.md#workflow-permissions) and
 [recovery steps](CONTRIBUTING.md#recover-a-stalled-update).
+
+### Production health
+
+[Check production APT health](https://github.com/AKeeller/apt/actions/workflows/check-health.yml)
+runs daily at **00:23 UTC**. The lightweight archive check verifies HTTPS,
+both signatures, the exact signer, signed indexes, every published package,
+the public keyring and its Debian payload. It compares the live page and
+assets with a fresh render from the deployed templates and verified packages.
+
+Sunday's run adds installation and removal on fresh Debian 12, Debian 13,
+Ubuntu 24.04 and Ubuntu 26.04 clients. The clients test packages compatible
+with their native architecture. Every daily run verifies the downloads for
+all supported architectures. No signing secrets are needed.
+
+Choose **Run workflow** on `main` and select **archive** or **full** to
+repeat either check. Changes to the monitoring workflow or its Python
+scripts also run a read-only archive check. The badge shows the latest
+workflow result. See the run summary for the checks actually performed.
+
+The monitor follows the latest successful Pages deployment even if a newer
+commit awaits signing approval. It allows three minutes for propagation,
+then checks the deployment again after verification. If the deployment
+changes during a run, the monitor leaves incidents untouched. Rerun after
+publication. The age of a correctly signed release alone is not an error.
+
+Scheduled and manual checks report persistent failures in
+[GitHub Issues](https://github.com/AKeeller/apt/issues). Open the linked
+logs, check the failing component and rerun after fixing the cause. The
+monitor retries failed checks after 5 and 20 seconds. An open incident gets
+at most one reminder per UTC day. Recovery closes the issue only after that
+category passes. Use **full** to retest installation incidents. A separate
+job has issue write access. It cannot sign, publish or roll back the archive.
+
+**Inactivity limit.** GitHub can [disable scheduled workflows](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)
+after 60 days without activity in a public repository. There is no external
+heartbeat. After a quiet period, check the last scheduled runs for production
+health, key expiration and package discovery. Re-enable disabled workflows
+in Actions and trigger them manually. A green badge can reflect an old run.
 
 ### Infrastructure updates
 

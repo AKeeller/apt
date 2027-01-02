@@ -231,6 +231,11 @@ def run(reference, full):
         if "fail" not in result.values():
             raise
     print(json.dumps(result))
+    if os.getenv("GITHUB_STEP_SUMMARY"):
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+            print("## Live APT checks", file=summary)
+            for category, status in result.items():
+                print(f"- {category.title()} — **{status}**", file=summary)
     if os.getenv("GITHUB_OUTPUT"):
         with open(os.environ["GITHUB_OUTPUT"], "a") as out:
             print("checks=" + json.dumps(result, separators=(",", ":")), file=out)
