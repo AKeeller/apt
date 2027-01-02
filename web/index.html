@@ -22,7 +22,6 @@
   <header>
     <nav class="wrap row" aria-label="Main">
       <a class="brand row" href="/"><svg aria-hidden="true"><use href="#aa-box"/></svg><span><b>apt.</b>amoruso.dev</span></a>
-      <a href="#packages">Packages</a>
       <a class="github row" href="https://github.com/AKeeller/apt" aria-label="Repository on GitHub">
         <svg aria-hidden="true"><use href="#aa-git"/></svg><span>GitHub ↗</span>
       </a>
@@ -42,7 +41,7 @@
       </div>
       <div class="eyebrow">Alberto Amoruso</div>
       <h1>APT Repository</h1>
-      <p>Install Linux tools on Debian and Debian-based distributions. Get updates through APT.</p>
+      <p>Linux tools for Debian and its derivatives, updated through APT.</p>
     </div>
   </div>
   <main class="wrap">
@@ -50,8 +49,11 @@
       <h2>Available packages</h2>
       $packages
     </section>
-    <section id="setup">
-      <h2>Step-by-step setup</h2>
+    <details id="setup">
+      <summary>
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9 5h12M9 12h12M9 19h12M3 5h1M3 12h1M3 19h1"/></svg>
+        Step-by-step setup
+      </summary>
       <p>Run these steps once, then <a href="#packages">choose a package</a> and select “Repository already added”.</p>
       <ol>
         <li>
@@ -70,9 +72,9 @@
           $update
         </li>
       </ol>
-    </section>
-    <section id="security">
-      <h2><svg aria-hidden="true"><use href="#aa-key"/></svg> Signing keys</h2>
+    </details>
+    <details id="security">
+      <summary><svg aria-hidden="true"><use href="#aa-key"/></svg> Signing keys</summary>
       <p>The primary key certifies the signing subkey. APT uses the subkey to verify repository metadata.</p>
       <div class="key-info row">
         <h3>Primary key</h3>
@@ -89,6 +91,12 @@
         <a href="/akeeller-archive-keyring.gpg" download>Download public keyring ↓</a>
         <a href="https://github.com/AKeeller/apt#archive-keys">Compare on GitHub ↗</a>
       </div>
+    </details>
+    <details id="help">
+      <summary>
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4.5 2.6Q12 12.5 12 14m0 3h.01"/></svg>
+        Updates and troubleshooting
+      </summary>
       <details>
         <summary>How do I verify the signing keys?</summary>
         <p>After setup, use GnuPG to inspect the installed keyring. Compare the primary and active signing fingerprints with the <a href="https://github.com/AKeeller/apt#archive-keys">fingerprints on GitHub</a>. During a rotation you may see additional subkeys.</p>
@@ -112,7 +120,7 @@
         <p>This removes the source and the keyring package. Installed packages remain on your system and will stop receiving updates from this repository.</p>
         $remove
       </details>
-    </section>
+    </details>
   </main>
   <footer>
     <div class="wrap row"><span>© Alberto Amoruso</span><a href="https://github.com/AKeeller/apt">Source code ↗</a><a href="https://github.com/AKeeller/apt/blob/main/LICENSE">MIT License ↗</a></div>

@@ -25,15 +25,15 @@ svg { width: 18px; height: 18px; vertical-align: middle; }
 .wrap { width: min(90%, 940px); margin-inline: auto; }
 .row { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
 header, .hero { border-bottom: 1px solid var(--line); }
-nav.row { min-height: 74px; gap: 24px; font-size: 14px; font-weight: 550; }
+nav.row { min-height: 64px; gap: 24px; font-size: 14px; font-weight: 550; }
 nav a { color: inherit; }
 nav .brand { margin-right: auto; font: 600 18px var(--mono); letter-spacing: -.7px; }
-.brand b, nav a:hover, summary:hover, h2 svg { color: var(--accent); }
+.brand b, nav a:hover, main > details summary:hover, main > details summary svg { color: var(--accent); }
 .brand svg { width: 32px; height: 34px; color: var(--accent); }
 #theme { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line); }
 #theme:hover { background: var(--tint); }
 .hero { background: linear-gradient(115deg, var(--paper) 36%, var(--tint)); }
-.hero .wrap { position: relative; padding-block: 54px; }
+.hero .wrap { position: relative; padding-block: 36px; }
 .art {
   position: absolute;
   right: -4%;
@@ -46,13 +46,13 @@ nav .brand { margin-right: auto; font: 600 18px var(--mono); letter-spacing: -.7
 }
 .art svg { width: 100%; height: 100%; }
 .eyebrow { font: 600 12px var(--mono); color: var(--accent); text-transform: uppercase; letter-spacing: 1.55px; }
-h1 { font-size: clamp(36px, 6vw, 64px); letter-spacing: -.057em; line-height: 1.1; margin: 10px 0 14px; }
+h1 { font-size: clamp(36px, 5.6vw, 52px); letter-spacing: -.057em; line-height: 1.1; margin: 10px 0 14px; }
 h1, h2, h3 { font-weight: 650; }
-h2 { font-size: 25px; letter-spacing: -.035em; line-height: 1.25; }
+h2 { font-size: 22px; letter-spacing: -.035em; line-height: 1.25; }
 h3 { font-size: 17px; letter-spacing: -.02em; }
 p { color: var(--sub); margin-top: 7px; font-size: 15px; }
-.hero p { max-width: min(55%, 455px); font-size: 18px; }
-section { margin-block: 40px; }
+.hero p { max-width: min(55%, 405px); font-size: 16px; }
+section { margin-block: 28px 24px; }
 ol { padding: 0; list-style: none; counter-reset: step; }
 li { margin-top: 24px; position: relative; padding-left: 46px; }
 li::before {
@@ -92,7 +92,7 @@ pre, code { font: 14px/1.65 var(--mono); }
 .key-info { margin-top: 22px; color: var(--sub); font-size: 14px; gap: 4px 14px; }
 .key-info h3 { color: var(--ink); }
 .key-info + .command { margin-top: 8px; }
-#security code { overflow-wrap: anywhere; }
+details code { overflow-wrap: anywhere; }
 .fingerprint { color: var(--ink); background: var(--tint); }
 .fingerprint button:hover { color: var(--accent); }
 article { position: relative; margin-top: 18px; border: 1px solid var(--line); border-radius: 14px; padding: 20px; }
@@ -117,7 +117,6 @@ article .install { border: 0; padding: 0; }
   gap: 8px;
   padding: 10px;
 }
-article .install > summary::after { content: none; }
 .install > summary:hover { filter: brightness(.92); }
 .install > summary:focus-visible { outline-color: var(--accent); }
 .instructions { border-top: 1px solid var(--line); margin-top: 20px; padding-top: 12px; }
@@ -136,9 +135,12 @@ article .install > summary::after { content: none; }
 .links { gap: 18px; margin: 14px 0 20px; font-size: 14px; }
 details, footer { border-top: 1px solid var(--line); }
 summary { display: flex; justify-content: space-between; align-items: center; gap: 14px; padding-block: 15px; font-weight: 550; list-style: none; }
+main > details > summary { justify-content: flex-start; gap: 12px; }
+main > details > summary::after { margin-left: auto; color: var(--sub); }
+details details summary { font-size: 14px; }
 summary::-webkit-details-marker { display: none; }
-summary::after { content: "+"; font: 20px var(--mono); }
-details[open] summary::after { content: "−"; }
+main > details summary::after { content: "+"; font: 20px var(--mono); }
+main > details[open] > summary::after, details details[open] > summary::after { content: "−"; }
 details[open] { padding-bottom: 20px; }
 details p { margin: 0; }
 @media (prefers-reduced-motion: no-preference) {
@@ -164,20 +166,18 @@ footer span { margin-right: auto; }
   nav .brand { font-size: 15px; gap: 6px; }
   .github span { display: none; }
   .hero .wrap { padding-block: 32px; }
-  .hero p { font-size: 16px; }
+  .art { display: none; }
+  .hero p { max-width: none; }
   .package-info { padding-right: 0; }
   .install > summary { position: static; width: 100%; margin-top: 16px; }
   .command { padding-inline: 14px; gap: 6px; }
   pre, code { font-size: 13px; }
-  section { margin-block: 30px; }
   li { padding-left: 0; }
   li h3 { padding-left: 42px; }
   li p { margin-top: 12px; }
 }
 @media (max-width: 520px) {
-  .art { width: 29%; height: 106px; }
-  .hero p { max-width: none; margin-top: 21px; }
-  h1 { font-size: 7.5vw; }
+  h1 { font-size: 32px; }
   nav.row { gap: 9px; font-size: 13px; }
   .brand svg { width: 23px; }
   .eyebrow { font-size: 10px; }
@@ -188,6 +188,5 @@ footer span { margin-right: auto; }
   footer span { width: 100%; }
 }
 @media (max-width: 380px) {
-  .github { display: none; }
   nav .brand { font-size: 14px; }
 }

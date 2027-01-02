@@ -76,3 +76,15 @@ for (const block of document.querySelectorAll('.command')) {
     }, 2300);
   });
 }
+
+// Keep published setup and key links useful even when their sections are closed.
+function openSection(hash) {
+  const section = document.getElementById(hash.slice(1));
+  if (section?.matches('main > details')) section.open = true;
+}
+
+openSection(location.hash);
+window.addEventListener('hashchange', () => openSection(location.hash));
+for (const link of document.querySelectorAll('a[href^="#"]')) {
+  link.addEventListener('click', () => openSection(link.hash));
+}
