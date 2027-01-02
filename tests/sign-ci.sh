@@ -45,3 +45,26 @@ bash scripts/sign-ci.sh
 unset APT_GPG_PRIVATE_KEY
 test -z "$(ls -A "$TMPDIR")"
 bash scripts/verify.sh
+
+# Use APT itself to resolve the shared package from each signed index.
+# Isolate the source and lists so host architecture and mirrors cannot mask gaps.
+name=akeeller-archive-keyring
+version=$(awk '$1 == "Version:" {print $2}' keyring/control)
+package="public/pool/main/a/$name/${name}_${version}_all.deb"
+dpkg-deb -x "$package" extracted
+key="$PWD/extracted/usr/share/keyrings/$name.gpg"
+cmp "$key" "keys/$name.gpg"
+for arch in $(awk '/^Architectures:/ {for (i=2; i<=NF; i++) print $i}' config/distributions); do
+  echo "deb [arch=$arch signed-by=$key] file:$PWD/public stable main" > fixture.list
+  mkdir -p "lists-$arch/partial"
+  options=(-o "APT::Architecture=$arch" -o "APT::Architectures::=$arch"
+           -o "Dir::Etc::sourcelist=$PWD/fixture.list" -o Dir::Etc::sourceparts=-
+           -o "Dir::State::lists=$PWD/lists-$arch" -o "Dir::Cache=$PWD/lists-$arch"
+           -o APT::Sandbox::User=root)
+  apt-get "${options[@]}" -qq --error-on=any update
+  candidate=$(LC_ALL=C apt-cache "${options[@]}" policy "$name" | awk '/Candidate:/ {print $2}')
+  test "$candidate" = "$version"
+  uri=$(apt-get "${options[@]}" --print-uris download "$name")
+  [[ $uri == "'file:$PWD/$package'"* ]]
+  echo "APT resolved $name $candidate on $arch"
+done
