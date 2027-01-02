@@ -83,6 +83,12 @@ pre { min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; padding-bloc
 pre, code { font: 14px/1.65 var(--mono); }
 .command button { flex: none; display: flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 6px; font-size: 13px; }
 .command button:hover { color: light-dark(#1759dc, #a7cdff); }
+.command .copied { color: var(--accent); }
+.command .copied path:first-child { opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .command path:first-child { transition: opacity 140ms ease; }
+  .command path:last-child { transition: d 260ms ease-in-out; }
+}
 .key-info { margin-top: 22px; color: var(--sub); font-size: 14px; gap: 4px 14px; }
 .key-info h3 { color: var(--ink); }
 .key-info + .command { margin-top: 8px; }
