@@ -103,7 +103,20 @@ summary::-webkit-details-marker { display: none; }
 summary::after { content: "+"; font: 20px var(--mono); }
 details[open] summary::after { content: "−"; }
 details[open] { padding-bottom: 20px; }
-details[open] p { margin: 0; }
+details p { margin: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  @supports (interpolate-size: allow-keywords) and selector(details::details-content) {
+    details { transition: padding-bottom 220ms ease; }
+    details::details-content {
+      interpolate-size: allow-keywords;
+      height: 0;
+      overflow: clip;
+      opacity: 0;
+      transition: height 220ms ease, opacity 180ms ease, content-visibility 220ms allow-discrete;
+    }
+    details[open]::details-content { height: auto; opacity: 1; }
+  }
+}
 footer .row { font-size: 13px; color: var(--sub); padding-block: 24px; gap: 18px; }
 footer a { color: inherit; }
 footer span { margin-right: auto; }
