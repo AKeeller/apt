@@ -1,0 +1,28 @@
+name: Check APT key expiration
+
+on:
+  schedule:
+    - cron: '0 0 * * *' # Daily at 00:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: apt-key-expiration
+  cancel-in-progress: false
+
+jobs:
+  check:
+    if: github.repository == 'AKeeller/apt' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-slim
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Check public keys and maintain expiration issues
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 scripts/key_alerts.py

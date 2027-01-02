@@ -37,6 +37,34 @@ The [public keyring](keys/akeeller-archive-keyring.gpg) contains two keys.
 Keep private keys and revocation certificates outside the checkout.
 GitHub Actions uses only the signing subkey to sign release metadata.
 
+### Key expiration monitoring
+
+[Check APT key expiration](.github/workflows/check-keys.yml) runs daily at
+00:00 UTC and can be dispatched manually on `main`. It reads the public
+keyring and `config/signing-subkey` without using the signing environment.
+Run `python3 scripts/key_expiry.py` from the repository root with GnuPG
+installed for a local check that never contacts GitHub.
+
+Keep GitHub Issues enabled and subscribe to issue activity for reminders.
+The first check within 90 days opens a maintenance issue for each affected
+key. The bot comments at 60, 30, 14 and 7 days, using the most urgent
+applicable threshold after a missed run. At expiration it comments once
+and every check fails until the key is renewed or replaced. Leave issues
+open while maintenance is pending. Closing one early causes a fresh issue
+on the next check. A changed expiration or signing fingerprint closes the
+old alert automatically.
+
+- For the primary key, renew it locally and publish the refreshed public
+  keyring. Back up the updated key material securely.
+- For the signing subkey, distribute a public keyring containing both
+  subkeys while the old signer is still valid. Existing installations must
+  receive the new keyring before the switch. Update `config/signing-subkey`
+  and the protected signing secret together, then verify the signed archive
+  on an existing installation. Never post private material in an issue.
+
+The monitor only examines committed public data. A closed alert does not
+confirm the GitHub secret or clients have been updated.
+
 ## Development
 
 See the [contributor guide](CONTRIBUTING.md) for release requirements,
